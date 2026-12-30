@@ -140,6 +140,14 @@ export async function findStreams(title: string, wantVideo: boolean): Promise<Pl
     const files = await archiveFiles(identifier);
     if (!files.length) continue;
     const label = `Internet Archive · ${String(doc?.title || identifier)}`;
+    // The Archive's own embed player first: it seeks and starts on every
+    // browser, without the file ever crossing origins.
+    queue.push({
+      kind: 'archive',
+      media: 'embed',
+      url: `https://archive.org/embed/${encodeURIComponent(identifier)}`,
+      label,
+    });
     for (const url of candidates(files, identifier, wantVideo)) {
       const isVideo = /\.(mp4|webm|ogv|m4v|mov)$/i.test(url);
       queue.push({ kind: 'archive', media: isVideo ? 'video' : 'audio', url, label });

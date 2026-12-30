@@ -141,8 +141,8 @@ export function WorkDetailPage({
   // YouTube embed is the last resort.
   useEffect(() => {
     if (!stream) return;
-    if (stream.kind !== 'archive') {
-      setNotice(`Playing a YouTube search for ${work.title}`);
+    if (stream.media === 'embed') {
+      setNotice(`Playing from ${stream.label}`);
       setPlaying(true);
       return;
     }
@@ -280,7 +280,7 @@ export function WorkDetailPage({
               />
             ) : null}
 
-            {stream?.kind === 'youtube' ? (
+            {stream && stream.media === 'embed' ? (
               <iframe
                 key={stream.url}
                 src={stream.url}

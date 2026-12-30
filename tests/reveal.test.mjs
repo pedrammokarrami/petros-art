@@ -50,10 +50,16 @@ test('the search splits video and audio and every suggestion names a free FMHY s
   assert.ok(panel.includes('Smart search'));
   assert.ok(!panel.includes('dir="rtl"'), 'the search page is still written right to left');
   const page = await read('src/components/WorkDetailPage.tsx');
-  for (const text of ['جزئیات اثر', 'شناسنامه اثر', 'پیشنهادهای مشابه', 'Hi-Res Audio', 'IMDb']) {
+  for (const text of ['Work details', 'Work record', 'Similar picks', 'Hi-Res Audio', 'IMDb']) {
     assert.ok(page.includes(text), `the work page is missing «${text}»`);
   }
-  assert.ok(page.includes('dir="rtl"'));
+  assert.ok(!page.includes('dir="rtl"'), 'the work page is still written right to left');
+  assert.ok(page.includes('findStream'), 'the work page does not play the work');
+  const play = await read('src/utils/archivePlay.ts');
+  for (const url of ['archive.org/advancedsearch.php', 'archive.org/metadata/', 'archive.org/download/']) {
+    assert.ok(play.includes(url), `the player is missing ${url}`);
+  }
+  assert.ok(play.includes('youtube.com/embed'), 'no fallback player when the Archive has nothing');
   assert.ok(appSource.includes('AiSearchPanel') && appSource.includes('WorkDetailPage'));
   assert.ok(!appSource.includes("setSheetMode('search')"), 'the old search sheet still opens');
   const css = await read('src/index.css');

@@ -11,15 +11,23 @@ import {
   Star,
   Tv,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { PlayableStream, findStreams } from '../utils/archivePlay';
 import { WorkItem, rememberPick } from '../utils/petrosAiSearch';
-import { faClock, toFa } from '../utils/fa';
 
 const WAVE_COUNT = 44;
 
 function iconFor(work: WorkItem) {
   if (work.kind === 'audio') return Headphones;
   return work.typeLabel === 'Series' ? Tv : Film;
+}
+
+function clock(totalSeconds: number): string {
+  const safe = Number.isFinite(totalSeconds) && totalSeconds > 0 ? Math.floor(totalSeconds) : 0;
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
 function Waveform({ hue, playing }: { hue: number; playing: boolean }) {
@@ -43,13 +51,7 @@ function Waveform({ hue, playing }: { hue: number; playing: boolean }) {
   );
 }
 
-function ShelfCard({
-  work,
-  onOpen,
-}: {
-  work: WorkItem;
-  onOpen: (work: WorkItem) => void;
-}) {
+function ShelfCard({ work, onOpen }: { work: WorkItem; onOpen: (work: WorkItem) => void }) {
   const Icon = iconFor(work);
   return (
     <button type="button" className="gd-shelf-card" onClick={() => onOpen(work)} aria-label={work.title}>
@@ -69,14 +71,14 @@ function ShelfCard({
         </span>
         <span className="gd-shelf-meta">
           {work.typeLabel}
-          {work.rating ? ` · IMDb ${toFa(work.rating)}` : ''}
+          {work.rating ? ` · IMDb ${work.rating}` : ''}
         </span>
         <span className="gd-shelf-wave" aria-hidden="true">
           {Array.from({ length: 16 }, (_, i) => (
             <i key={i} style={{ height: `${30 + ((i * 19 + work.hue) % 60)}%` }} />
           ))}
         </span>
-        <span className="gd-shelf-time">{work.durationLabel}</span>
+        <span className="gd-shelf-time">{work.durationLabel || '—'}</span>
       </span>
     </button>
   );
@@ -93,12 +95,31 @@ export function WorkDetailPage({
   onBack: () => void;
   onOpen: (work: WorkItem) => void;
 }) {
-  const [playing, setPlaying] = useState(true);
+  const [queue, setQueue] = useState<PlayableStream[]>([]);
+  const [index, setIndex] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [notice, setNotice] = useState('');
+  const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
   const shelfRef = useRef<HTMLDivElement>(null);
+  const stream = queue[index] || null;
 
   useEffect(() => {
     rememberPick(work);
   }, [work]);
+
+  // A new work starts from silence and a clean player.
+  useEffect(() => {
+    setQueue([]);
+    setIndex(0);
+    setPlaying(false);
+    setCurrent(0);
+    setDuration(0);
+    setNotice('');
+  }, [work.id]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -111,8 +132,83 @@ export function WorkDetailPage({
     return () => window.removeEventListener('keydown', onKey);
   }, [onBack]);
 
-  const elapsedRatio = 0.39;
-  const elapsed = 134;
+  const advance = () => {
+    setIndex((value) => (value + 1 < queue.length ? value + 1 : value));
+  };
+
+  // Once a stream is ready the element plays it. When a file does not start
+  // (broken, huge or refused), the next stream in the queue is tried, and the
+  // YouTube embed is the last resort.
+  useEffect(() => {
+    if (!stream) return;
+    if (stream.kind !== 'archive') {
+      setNotice(`Playing a YouTube search for ${work.title}`);
+      setPlaying(true);
+      return;
+    }
+    const element = mediaRef.current;
+    if (!element) return;
+    setNotice(`Playing from ${stream.label}`);
+    const attempt = element.play();
+    if (attempt && typeof attempt.then === 'function') {
+      attempt
+        .then(() => setPlaying(true))
+        .catch(() => setPlaying(false));
+    }
+    const watchdog = window.setTimeout(() => {
+      if (element.readyState === 0) advance();
+    }, 9000);
+    return () => window.clearTimeout(watchdog);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream]);
+
+  const togglePlay = async () => {
+    if (stream?.kind === 'archive' && mediaRef.current) {
+      const element = mediaRef.current;
+      if (element.paused) {
+        try {
+          await element.play();
+          setPlaying(true);
+        } catch {
+          advance();
+        }
+      } else {
+        element.pause();
+        setPlaying(false);
+      }
+      return;
+    }
+    if (stream?.kind === 'youtube') {
+      setPlaying((value) => !value);
+      return;
+    }
+    setLoading(true);
+    setNotice('Looking for a free stream of this work…');
+    const found = await findStreams(work.title, work.kind === 'video');
+    setLoading(false);
+    if (!found.length) {
+      setNotice('No free stream was found for this work.');
+      return;
+    }
+    setQueue(found);
+    setIndex(0);
+  };
+
+  const seek = (ratio: number) => {
+    const element = mediaRef.current;
+    if (!element || !duration) return;
+    element.currentTime = Math.max(0, Math.min(duration, ratio * duration));
+    setCurrent(element.currentTime);
+  };
+
+  const toggleMute = () => {
+    const element = mediaRef.current;
+    setMuted((value) => {
+      const next = !value;
+      if (element) element.muted = next;
+      return next;
+    });
+  };
 
   const scrollShelf = (direction: 1 | -1) => {
     const node = shelfRef.current;
@@ -121,18 +217,20 @@ export function WorkDetailPage({
   };
 
   const Icon = iconFor(work);
-  const kindLine = `${work.typeLabel} · ${work.genre || (work.kind === 'audio' ? 'صوتی' : 'تصویری')}`;
+  const ratio = duration ? current / duration : 0;
+  const totalLabel = duration ? clock(duration) : work.durationLabel || '—';
+  const kindLine = `${work.typeLabel} · ${work.genre || (work.kind === 'audio' ? 'audio' : 'video')}`;
 
   return (
-    <div dir="rtl" role="dialog" aria-modal="true" aria-label={`جزئیات اثر ${work.title}`} className="gd-page fa-font">
+    <div role="dialog" aria-modal="true" aria-label={`Work details: ${work.title}`} className="gd-page">
       <div className="mx-auto w-full max-w-[560px] px-4 pt-4 pb-12">
-        {/* ۱. نوار بالا */}
+        {/* 1. Top bar */}
         <header className="flex items-center justify-between gap-2">
-          <button type="button" onClick={onBack} className="gd-back" aria-label="بازگشت به نتایج">
-            <ChevronRight className="w-4 h-4" />
-            <span>جزئیات اثر</span>
+          <button type="button" onClick={onBack} className="gd-back" aria-label="Back to results">
+            <ChevronLeft className="w-4 h-4" />
+            <span>Work details</span>
           </button>
-          <span className="gd-pill-soft hidden sm:inline-flex">شناسنامه اثر • موسیقی و تصویر</span>
+          <span className="gd-pill-soft hidden sm:inline-flex">Work record • music &amp; video</span>
           <div className="flex items-center gap-2">
             <span className="gd-icon-btn" aria-hidden="true">
               <Search className="w-4 h-4" />
@@ -143,9 +241,8 @@ export function WorkDetailPage({
           </div>
         </header>
 
-        {/* ۲. قاب اصلی شیشه‌ای */}
+        {/* 2. The glass hero panel */}
         <section className="gd-hero mt-4">
-          {/* قاب رسانه */}
           <div
             className="gd-frame"
             style={{
@@ -154,49 +251,112 @@ export function WorkDetailPage({
               } 60% 18% / 0.85) 52%, rgba(5, 8, 13, 0.98) 100%)`,
             }}
           >
-            <span className="gd-frame-glow" aria-hidden="true" />
-            <span className="gd-frame-dust" aria-hidden="true" />
-            <Icon className="gd-frame-icon" />
+            {stream?.kind === 'archive' && stream.media === 'video' ? (
+              <video
+                ref={(node) => {
+                  mediaRef.current = node;
+                }}
+                src={stream.url}
+                playsInline
+                controls
+                className="gd-media"
+                onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
+                onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+                onEnded={() => setPlaying(false)}
+                onError={() => advance()}
+              />
+            ) : null}
+
+            {stream?.kind === 'archive' && stream.media === 'audio' ? (
+              <audio
+                ref={(node) => {
+                  mediaRef.current = node;
+                }}
+                src={stream.url}
+                onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
+                onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+                onEnded={() => setPlaying(false)}
+                onError={() => advance()}
+              />
+            ) : null}
+
+            {stream?.kind === 'youtube' ? (
+              <iframe
+                key={stream.url}
+                src={stream.url}
+                title={`Player: ${work.title}`}
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                className="gd-media"
+              />
+            ) : null}
+
+            {!stream || stream.media === 'audio' ? (
+              <>
+                <span className="gd-frame-glow" aria-hidden="true" />
+                <span className="gd-frame-dust" aria-hidden="true" />
+                <Icon className="gd-frame-icon" />
+              </>
+            ) : null}
+
             <span className="gd-frame-tag">{work.typeLabel}</span>
+
             <button
               type="button"
               className="gd-frame-play"
-              onClick={() => setPlaying((value) => !value)}
-              aria-label={playing ? 'توقف پخش' : 'پخش'}
+              onClick={() => void togglePlay()}
+              aria-label={playing ? 'Pause' : 'Play'}
             >
-              {playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+              {loading ? (
+                <span className="gd-spin" aria-hidden="true" />
+              ) : playing ? (
+                <Pause className="w-5 h-5" />
+              ) : (
+                <Play className="w-5 h-5" />
+              )}
             </button>
-            <span className="gd-frame-vol" aria-hidden="true">
-              <Volume2 className="w-3.5 h-3.5" />
+
+            <button
+              type="button"
+              className="gd-frame-vol"
+              onClick={toggleMute}
+              aria-label={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
               <i />
               <i />
               <i />
-            </span>
+            </button>
           </div>
 
-          {/* نوار پخش شیشه‌ای */}
+          {/* The player bar */}
           <div className="gd-player">
             <div className="gd-progress">
               <div className="gd-track">
-                <div className="gd-fill" style={{ width: `${elapsedRatio * 100}%` }} />
-                <span className="gd-knob" style={{ insetInlineStart: `${elapsedRatio * 100}%` }} />
+                <div className="gd-fill" style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+                <span className="gd-knob" style={{ left: `${Math.min(100, ratio * 100)}%` }} />
               </div>
               <span className="gd-time">
-                {faClock(elapsed)} / {work.durationLabel}
+                {clock(current)} / {totalLabel}
               </span>
             </div>
             <Waveform hue={work.hue} playing={playing} />
             <div className="flex items-center justify-between gap-2">
               <span className="gd-pill-soft">Hi-Res Audio | Dolby Atmos • 4K HDR</span>
-              <span className="gd-pill-soft gd-pill-amber">{work.accessLabel}</span>
+              <span className="gd-pill-soft gd-pill-amber">{work.accessName}</span>
             </div>
+            {notice ? (
+              <p className="gd-notice" role="status">
+                {notice}
+              </p>
+            ) : null}
           </div>
 
-          {/* اطلاعات اثر */}
+          {/* The record */}
           <div className="mt-4">
             <p className="gd-kicker">
               {kindLine}
-              {work.year ? ` | ${toFa(work.year)}` : ''}
+              {work.year ? ` | ${work.year}` : ''}
             </p>
             <h1 className="gd-title" dir="auto">
               {work.title}
@@ -210,8 +370,8 @@ export function WorkDetailPage({
             {work.rating ? (
               <div className="gd-rating">
                 <Star className="w-3.5 h-3.5 fill-current" />
-                <span>IMDb {toFa(work.rating)}/۱۰</span>
-                <span className="gd-rating-note">امتیاز برتر سال</span>
+                <span>IMDb {work.rating}/10</span>
+                <span className="gd-rating-note">Top rated of the year</span>
               </div>
             ) : null}
 
@@ -237,28 +397,37 @@ export function WorkDetailPage({
                 </span>
               ))}
             </div>
+
+            <a
+              className="gd-source"
+              href={work.sourceUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              Open on {work.sourceName}
+            </a>
           </div>
         </section>
 
-        {/* ۳. قفسهٔ پیشنهادهای مشابه */}
+        {/* 3. Similar picks */}
         {similar.length > 0 ? (
           <section className="mt-7">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="gd-shelf-title-main">پیشنهادهای مشابه (فیلم، موسیقی و پادکست)</h2>
+              <h2 className="gd-shelf-title-main">Similar picks (film, music &amp; podcast)</h2>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   className="gd-icon-btn"
-                  onClick={() => scrollShelf(1)}
-                  aria-label="پیشنهادهای بعدی"
+                  onClick={() => scrollShelf(-1)}
+                  aria-label="Previous picks"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   className="gd-icon-btn"
-                  onClick={() => scrollShelf(-1)}
-                  aria-label="پیشنهادهای پیشین"
+                  onClick={() => scrollShelf(1)}
+                  aria-label="Next picks"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>

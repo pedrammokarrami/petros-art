@@ -10,7 +10,6 @@
 
 import { FREE_SOURCES, findSource, WorkKind } from '../data/fmhySources';
 import { MEDIA_ITEMS } from '../data/sampleMedia';
-import { toFa } from './fa';
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
@@ -157,9 +156,9 @@ function sourceOrDefault(sourceId: string, kind: WorkKind) {
   return fallback || FREE_SOURCES[0];
 }
 
-function badgesFor(kind: WorkKind, accessLabel: string): string[] {
-  if (kind === 'audio') return ['24-bit / 96kHz FLAC', 'Hi-Res Master', accessLabel];
-  return ['4K HDR', 'Dolby Atmos', accessLabel];
+function badgesFor(kind: WorkKind, accessName: string): string[] {
+  if (kind === 'audio') return ['24-bit / 96kHz FLAC', 'Hi-Res Master', accessName];
+  return ['4K HDR', 'Dolby Atmos', accessName];
 }
 
 function buildWork(raw: Record<string, unknown>, fallbackKind: WorkKind, index: number): WorkItem | null {
@@ -179,17 +178,18 @@ function buildWork(raw: Record<string, unknown>, fallbackKind: WorkKind, index: 
     .filter(Boolean)
     .join(' ');
 
+  const accessName = ACCESS_NAMES[source.access] || source.access;
   const facts: WorkFact[] = [
-    { label: 'نوع اثر', value: typeLabel },
-    { label: 'سال انتشار', value: Number.isFinite(yearNumber) && yearNumber > 1800 ? toFa(yearNumber) : '—' },
-    { label: 'سبک', value: genre || '—' },
+    { label: 'Type', value: typeLabel },
+    { label: 'Release year', value: Number.isFinite(yearNumber) && yearNumber > 1800 ? String(yearNumber) : '—' },
+    { label: 'Genre', value: genre || '—' },
     {
-      label: 'امتیاز',
-      value: Number.isFinite(ratingNumber) && ratingNumber > 0 ? `IMDb ${toFa(ratingNumber)}/۱۰` : '—',
+      label: 'Rating',
+      value: Number.isFinite(ratingNumber) && ratingNumber > 0 ? `IMDb ${ratingNumber}/10` : '—',
     },
-    { label: 'مدت زمان', value: durationLabel ? toFa(durationLabel) : '—' },
-    { label: 'منبع رایگان', value: `${source.label} · ${source.accessLabel}` },
-  ].filter((fact) => fact.value && fact.value !== '—' || fact.label === 'نوع اثر');
+    { label: 'Duration', value: durationLabel || '—' },
+    { label: 'Free source', value: `${source.name} · ${accessName}` },
+  ].filter((fact) => (fact.value && fact.value !== '—') || fact.label === 'Type');
 
   return {
     id: `${kind}-${hashOf(`${title}-${yearNumber || index}`)}`,
@@ -200,16 +200,16 @@ function buildWork(raw: Record<string, unknown>, fallbackKind: WorkKind, index: 
     year: Number.isFinite(yearNumber) && yearNumber > 1800 ? yearNumber : null,
     genre,
     rating: Number.isFinite(ratingNumber) && ratingNumber > 0 ? ratingNumber : null,
-    durationLabel: durationLabel ? toFa(durationLabel) : kind === 'audio' ? '۰۴:۳۵' : '۱:۵۲:۰۰',
+    durationLabel: durationLabel || '',
     synopsis,
     reason,
     sourceId: source.id,
     sourceLabel: source.label,
     sourceName: source.name,
     accessLabel: source.accessLabel,
-    accessName: ACCESS_NAMES[source.access] || source.access,
+    accessName,
     sourceUrl: source.searchUrl(query),
-    badges: badgesFor(kind, source.accessLabel),
+    badges: badgesFor(kind, accessName),
     hue: hashOf(title) % 360,
     facts,
   };
@@ -242,7 +242,7 @@ function workFromQuery(query: string, kind: WorkKind, sourceId: string): WorkIte
     year: null,
     genre: kind === 'video' ? 'Film & series' : 'Music & podcast',
     rating: null,
-    durationLabel: kind === 'video' ? '۱:۵۲:۰۰' : '۰۴:۳۵',
+    durationLabel: '',
     synopsis: '',
     reason: `Look this title up directly on ${source.name}; free to ${accessName.toLowerCase()}.`,
     sourceId: source.id,
@@ -251,11 +251,11 @@ function workFromQuery(query: string, kind: WorkKind, sourceId: string): WorkIte
     accessLabel: source.accessLabel,
     accessName,
     sourceUrl: source.searchUrl(query),
-    badges: badgesFor(kind, source.accessLabel),
+    badges: badgesFor(kind, accessName),
     hue: hashOf(`${query}${source.id}`) % 360,
     facts: [
-      { label: 'جست‌وجو برای', value: query },
-      { label: 'منبع رایگان', value: `${source.label} · ${source.accessLabel}` },
+      { label: 'Search for', value: query },
+      { label: 'Free source', value: `${source.name} · ${accessName}` },
     ],
   };
 }
@@ -428,7 +428,7 @@ function localSuggestions(query: string): { video: WorkItem[]; audio: WorkItem[]
       year: item.year,
       genre: item.aiTags[0] || '',
       rating: null,
-      durationLabel: toFa(item.resolutionOrBitrate || ''),
+      durationLabel: '',
       synopsis: item.description,
       reason: 'From the PETROS -ART library (the AI did not answer this time).',
       sourceId: source.id,
@@ -437,13 +437,12 @@ function localSuggestions(query: string): { video: WorkItem[]; audio: WorkItem[]
       accessLabel: source.accessLabel,
       accessName: ACCESS_NAMES[source.access] || source.access,
       sourceUrl: source.searchUrl(`${item.title} ${item.year}`),
-      badges: badgesFor(kind, source.accessLabel),
+      badges: badgesFor(kind, ACCESS_NAMES[source.access] || source.access),
       hue: hashOf(item.title) % 360,
       facts: [
-        { label: 'نوع اثر', value: kind === 'video' ? 'فیلم / سریال' : 'موسیقی / پادکست' },
-        { label: 'سال انتشار', value: toFa(item.year) },
-        { label: 'مدت زمان', value: toFa(item.durationLabel || item.fileSizeLabel) },
-        { label: 'منبع رایگان', value: `${source.label} · ${source.accessLabel}` },
+        { label: 'Type', value: typeLabelOf(item.category, kind) },
+        { label: 'Release year', value: String(item.year) },
+        { label: 'Free source', value: `${source.name} · ${ACCESS_NAMES[source.access] || source.access}` },
       ],
     };
   };

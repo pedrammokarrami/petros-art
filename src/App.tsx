@@ -153,8 +153,23 @@ export default function App() {
       <div
         aria-hidden="true"
         data-card="ambience"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
+        className="pointer-events-none fixed inset-0 overflow-hidden bg-[#080b10]"
       >
+        {/* Aigameria's corridor backdrop, copied from aigameria.com */}
+        <img
+          src="./src/assets/images/corridor-bg.jpg"
+          alt=""
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover"
+          style={{ objectPosition: 'center 42%', opacity: 0.9, transform: 'scale(1.03)' }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 75% 42% at 50% 8%, rgba(117, 194, 240, 0.16) 0%, transparent 64%), linear-gradient(180deg, rgba(10, 16, 24, 0.56) 0%, rgba(10, 16, 24, 0.24) 48%, rgba(7, 12, 19, 0.86) 100%)',
+          }}
+        />
         <div
           className="absolute -top-24 left-1/2 -translate-x-1/2 w-[900px] h-[460px] opacity-60"
           style={{

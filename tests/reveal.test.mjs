@@ -107,3 +107,9 @@ test('the AI world keeps the Aigameria core and is wired to the Petros AI API', 
   const css = await read('src/index.css');
   assert.ok(css.includes('.petros-bottom-nav') && css.includes('petrosCenterPulse'));
 });
+
+test('the canvas paints the Aigameria corridor backdrop behind the ambience layer', async () => {
+  assert.ok(appSource.includes('./src/assets/images/corridor-bg.jpg'), 'the Aigameria corridor background is not used');
+  const image = await readFile(path.join(root, 'src/assets/images/corridor-bg.jpg'));
+  assert.ok(image.byteLength > 20000, 'the corridor background image is missing or empty');
+});

@@ -1,0 +1,29 @@
+{
+  "schema": "petros-art.motion/v2",
+  "note": "Staggered spatial entrance for the PETROS -ART canvas. Every value is applied by src/motion/reveal.ts with the Web Animations API; after settle.at every animation is cancelled so the page returns to on-demand rendering.",
+  "entrance": {
+    "ambience": { "delay": 0, "duration": 350, "easing": "cubic-bezier(0.33, 0, 0.2, 1)", "role": "dark canvas opens and ambient lighting comes up" },
+    "header": { "delay": 120, "duration": 360, "easing": "cubic-bezier(0.22, 0.8, 0.3, 1)", "role": "brand header arrives (translateY -12px to 0 + fade)" },
+    "search": { "delay": 220, "duration": 340, "easing": "cubic-bezier(0.25, 0.9, 0.3, 1)", "role": "search capsule opens horizontally from the left, arrow button fades in" },
+    "hero": { "delay": 300, "duration": 460, "easing": "cubic-bezier(0.16, 0.84, 0.28, 1)", "role": "hero card settles with a soft reverse zoom (scale 0.96 to 1)" },
+    "arena": { "delay": 420, "duration": 400, "easing": "cubic-bezier(0.2, 0.86, 0.24, 1)", "role": "arena strip slides in from the left" },
+    "movies": { "delay": 520, "duration": 400, "easing": "cubic-bezier(0.22, 1.04, 0.3, 1)", "role": "movies column arrives on a very subtle spring" },
+    "clusters": { "delay": 560, "duration": 400, "easing": "cubic-bezier(0.22, 1.04, 0.3, 1)", "role": "search and AI clusters card, second stagger step" },
+    "music": { "delay": 600, "duration": 380, "easing": "cubic-bezier(0.22, 1.04, 0.3, 1)", "role": "music deck, third stagger step" },
+    "downloads": { "delay": 680, "duration": 420, "easing": "cubic-bezier(0.2, 0.84, 0.3, 1)", "role": "podcasts and downloads card completes the page" },
+    "explore": { "delay": 720, "duration": 400, "easing": "cubic-bezier(0.22, 1.04, 0.3, 1)", "role": "explore all media capsule docks at the bottom" }
+  },
+  "settle": {
+    "at": 1180,
+    "mode": "on-demand",
+    "rule": "when settled every entrance animation is cancelled and no compositing hint stays alive"
+  },
+  "replay": {
+    "when": "every visit to the canvas: first load and each return from the immersive player",
+    "debug": "?reveal=hold=<ms> pauses the entrance at that millisecond for visual review"
+  },
+  "reducedMotion": {
+    "query": "(prefers-reduced-motion: reduce)",
+    "behaviour": "the same beats run as a single 160ms opacity fade without transforms"
+  }
+}

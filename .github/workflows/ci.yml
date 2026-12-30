@@ -1,8 +1,7 @@
 name: ci
 
-# Plain static site: no dependencies are installed. Every module is syntax checked,
-# every JSON file is parsed, the core logic runs under node:test, and the data files
-# are verified to stay in sync with index.html.
+# PETROS -ART is a Vite + React single-page app: install, build, then run the
+# reveal-timeline tests and the frontend contract checks.
 
 on:
   push:
@@ -23,25 +22,16 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Syntax check every module
-        run: |
-          set -euo pipefail
-          find src tests -type f \( -name '*.js' -o -name '*.mjs' \) | sort | while read -r file; do
-            node --check "$file"
-            echo "ok $file"
-          done
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
 
-      - name: Parse every JSON file
-        run: |
-          set -euo pipefail
-          for file in data/*.json docs/schema/*.json package.json; do
-            FILE="$file" node -e "const fs=require('node:fs');JSON.parse(fs.readFileSync(process.env.FILE,'utf8'));console.log('ok '+process.env.FILE)"
-          done
+      - name: Build the frontend
+        run: npm run build
 
-      - name: Core logic tests
+      - name: Reveal timeline and frontend contract tests
         run: |
           set +e
-          node --test tests/core.test.mjs > test-output.tap 2>&1
+          node --test tests/reveal.test.mjs > test-output.tap 2>&1
           status=$?
           tail -n 12 test-output.tap
           if [ "$status" -ne 0 ]; then

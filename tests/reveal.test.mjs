@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+async function read(relative) {
+  return readFile(path.join(root, relative), 'utf8');
+}
+
+const timeline = JSON.parse(await read('src/motion/timeline.json'));
+const revealSource = await read('src/motion/reveal.ts');
+const appSource = await read('src/App.tsx');
+const cardsSource = await read('src/components/PetrosSculptedCards.tsx');
+
+test('the reveal timeline keeps the designed stagger windows', () => {
+  const expected = {
+    ambience: [0, 350],
+    header: [120, 360],
+    search: [220, 340],
+    hero: [300, 460],
+    arena: [420, 400],
+    movies: [520, 400],
+    clusters: [560, 400],
+    music: [600, 380],
+    downloads: [680, 420],
+    explore: [720, 400]
+  };
+  for (const [id, [delay, duration]] of Object.entries(expected)) {
+    const spec = timeline.entrance[id];
+    assert.ok(spec, `missing timeline entry for ${id}`);
+    assert.equal(spec.delay, delay, `${id} delay`);
+    assert.equal(spec.duration, duration, `${id} duration`);
+    assert.ok(spec.delay + spec.duration <= timeline.settle.at, `${id} ends before settle`);
+    assert.ok(spec.easing.startsWith('cubic-bezier'), `${id} easing`);
+  }
+  assert.equal(timeline.settle.at, 1180);
+  assert.equal(timeline.settle.mode, 'on-demand');
+});
+
+test('every beat drives a card that exists in the new PETROS -ART frontend', () => {
+  const ids = ['ambience', 'header', 'search', 'hero', 'arena', 'movies', 'clusters', 'music', 'downloads', 'explore'];
+  const sources = `${appSource}\n${cardsSource}`;
+  for (const id of ids) {
+    assert.ok(sources.includes(`data-card="${id}"`), `no element with data-card="${id}" in the app`);
+  }
+  for (const move of ['header', 'hero', 'arena', 'movies', 'clusters', 'music', 'downloads', 'explore']) {
+    assert.ok(revealSource.includes(`'[data-card="${move}"]'`), `reveal plan has no selector for ${move}`);
+  }
+  assert.ok(revealSource.includes("'[data-card=\"search\"] > div'"));
+  assert.ok(revealSource.includes("'[data-card=\"search\"] > button'"));
+  assert.ok(revealSource.includes("'[data-card=\"ambience\"]'"));
+});
+
+test('the entrance runs from the app on every visit and honours reduced motion', () => {
+  assert.ok(appSource.includes("from './motion/reveal'"), 'App does not import the reveal module');
+  assert.ok(appSource.includes('void runReveal()'), 'App does not call runReveal');
+  assert.ok(revealSource.includes('prefers-reduced-motion: reduce'), 'no reduced-motion handling');
+  assert.ok(revealSource.includes('animation.cancel()'), 'animations are never cancelled at settle');
+  assert.ok(revealSource.includes('reveal'), 'no hold debug parameter');
+  assert.ok(revealSource.includes('Element.prototype.animate'), 'reveal is not driven by the Web Animations API');
+});
+
+test('the frontend uses the repository build layout with relative asset paths', async () => {
+  const vite = await read('vite.config.ts');
+  assert.ok(vite.includes("base: './'"), 'vite base is not relative, the site would break under /petros-art/');
+  const files = ['src/App.tsx', 'src/components/PetrosSculptedCards.tsx', 'src/data/sampleMedia.ts'];
+  for (const file of files) {
+    const source = await read(file);
+    assert.ok(!source.includes('"/src/assets') && !source.includes("'/src/assets"), `${file} still has root-absolute asset paths`);
+  }
+  const pkg = JSON.parse(await read('package.json'));
+  assert.equal(pkg.scripts.build, 'vite build');
+  const html = await read('index.html');
+  assert.ok(html.includes('PETROS -ART'));
+});

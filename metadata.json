@@ -1,0 +1,6 @@
+{
+  "name": "Vesper",
+  "description": "Next-generation intelligent cross-platform media player combining VLC-grade playback reliability with smoked-glass craft and integrated AI media workflows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

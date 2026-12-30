@@ -1,0 +1,224 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --petros-bg: #080b10;
+  --petros-graphite: #0d1118;
+  --petros-ink: #f4f3ef;
+  --petros-muted: #98a0ac;
+  --petros-amber: #ebae67;
+  --petros-champagne: #f5d09c;
+  --petros-cyan: #72c4d4;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html,
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--petros-bg);
+    color: var(--petros-ink);
+    overflow-x: hidden;
+  }
+
+  .font-display {
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.petros-canvas {
+  container-type: inline-size;
+}
+
+.petros-right-col {
+  container-type: inline-size;
+}
+
+.petros-left-col {
+  container-type: inline-size;
+}
+
+/* Smoked Glass Panel — Subtle top champagne/cool sheen + deep ambient shadow */
+.smoked-panel {
+  position: relative;
+  background: linear-gradient(
+    160deg,
+    rgba(28, 34, 44, 0.72) 0%,
+    rgba(16, 20, 27, 0.86) 55%,
+    rgba(11, 14, 20, 0.94) 100%
+  );
+  backdrop-filter: blur(20px) saturate(125%);
+  -webkit-backdrop-filter: blur(20px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.03),
+    0 20px 44px -18px rgba(0, 0, 0, 0.86);
+}
+
+/* Smoked Glass Panel with warm amber/champagne top-and-edge reflection */
+.smoked-panel-amber {
+  position: relative;
+  background: linear-gradient(
+    152deg,
+    rgba(34, 39, 49, 0.76) 0%,
+    rgba(18, 22, 30, 0.88) 54%,
+    rgba(12, 15, 21, 0.95) 100%
+  );
+  backdrop-filter: blur(22px) saturate(130%);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  border: 1px solid rgba(235, 174, 103, 0.24);
+  box-shadow:
+    inset 0 1px 0 0 rgba(245, 208, 156, 0.32),
+    inset 0 0 26px rgba(235, 174, 103, 0.05),
+    0 24px 52px -18px rgba(0, 0, 0, 0.9);
+}
+
+/* Pill / Capsule Action Buttons */
+.smoked-capsule {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(46, 54, 67, 0.72) 0%,
+    rgba(22, 27, 36, 0.9) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.25),
+    0 10px 24px -10px rgba(0, 0, 0, 0.85);
+  transition: transform 180ms var(--ease-ui), border-color 180ms var(--ease-ui), background 180ms var(--ease-ui);
+}
+
+.smoked-capsule:hover {
+  border-color: rgba(245, 208, 156, 0.42);
+  transform: translateY(-1px);
+}
+
+.smoked-capsule:active {
+  transform: scale(0.985);
+}
+
+.smoked-capsule-amber {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(56, 50, 44, 0.78) 0%,
+    rgba(25, 24, 26, 0.92) 100%
+  );
+  border: 1px solid rgba(235, 174, 103, 0.38);
+  box-shadow:
+    inset 0 1px 0 0 rgba(245, 208, 156, 0.35),
+    0 0 22px -6px rgba(235, 174, 103, 0.3),
+    0 10px 24px -10px rgba(0, 0, 0, 0.88);
+  transition: transform 180ms var(--ease-ui), border-color 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui);
+}
+
+.smoked-capsule-amber:hover {
+  border-color: rgba(245, 208, 156, 0.65);
+  box-shadow:
+    inset 0 1px 0 0 rgba(245, 208, 156, 0.48),
+    0 0 26px -4px rgba(235, 174, 103, 0.44),
+    0 12px 26px -10px rgba(0, 0, 0, 0.9);
+  transform: translateY(-1px);
+}
+
+.smoked-capsule-cyan {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(42, 54, 65, 0.76) 0%,
+    rgba(19, 25, 33, 0.94) 100%
+  );
+  border: 1px solid rgba(154, 212, 224, 0.32);
+  box-shadow:
+    inset 0 1px 0 0 rgba(196, 238, 245, 0.35),
+    0 0 26px -8px rgba(114, 196, 212, 0.34),
+    0 12px 28px -10px rgba(0, 0, 0, 0.9);
+  transition: transform 180ms var(--ease-ui), border-color 180ms var(--ease-ui);
+}
+
+.smoked-capsule-cyan:hover {
+  border-color: rgba(182, 235, 245, 0.56);
+  transform: translateY(-1px);
+}
+
+/* Circular Glass Controls */
+.smoked-circle {
+  background: linear-gradient(
+    165deg,
+    rgba(44, 51, 63, 0.72) 0%,
+    rgba(20, 24, 32, 0.92) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px -8px rgba(0, 0, 0, 0.85);
+  transition: transform 160ms var(--ease-ui), border-color 160ms var(--ease-ui);
+}
+
+.smoked-circle:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+  transform: translateY(-1px);
+}
+
+.smoked-circle:active {
+  transform: scale(0.96);
+}
+
+/* Glowing Amber Progress Track */
+.amber-progress-track {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.amber-progress-fill {
+  background: linear-gradient(90deg, #b87b3b 0%, #e5a95c 58%, #f8dcb0 100%);
+  box-shadow: 0 0 12px rgba(235, 174, 103, 0.55);
+}
+
+.amber-progress-knob {
+  background: radial-gradient(circle at 38% 35%, #fff7e6 0%, #f1bd78 58%, #c9863f 100%);
+  box-shadow:
+    0 0 14px 2px rgba(245, 200, 130, 0.75),
+    0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* Iridescent Luminous Glass Sphere */
+.iridescent-orb {
+  background:
+    radial-gradient(circle at 32% 28%, rgba(215, 248, 255, 0.78) 0%, rgba(125, 204, 224, 0.36) 24%, rgba(76, 128, 172, 0.28) 54%, rgba(30, 38, 66, 0.75) 100%),
+    radial-gradient(circle at 75% 75%, rgba(142, 118, 212, 0.45) 0%, transparent 62%);
+  border: 1px solid rgba(168, 226, 242, 0.38);
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.55),
+    inset 0 -6px 14px rgba(56, 78, 148, 0.65),
+    0 0 26px rgba(102, 192, 224, 0.28),
+    0 10px 22px -6px rgba(0, 0, 0, 0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smoked-capsule,
+  .smoked-capsule-amber,
+  .smoked-capsule-cyan,
+  .smoked-circle {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}

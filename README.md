@@ -1,91 +1,34 @@
 # PETROS -ART
 
-A single-page glass media canvas drawn as one phone-width column (max 470px), every zone
-keeping its own shape: a navy-black glass board with teal spheres, warm amber progress and
-waveforms, and no bottom tab bar, no hamburger and no row of equal buttons.
+Smoked-glass single-page media canvas. The frontend is taken from
+[`pedrammokarrami/Ui-art`](https://github.com/pedrammokarrami/Ui-art) (React 19 + Vite + Tailwind v4,
+container-query scaled) and keeps every card shape and proportion of the reference: orb header with
+unequal bell and HU badge, capsule search with its round arrow, the *Meridian of Dust* hero, the
+*Arena / Live Stream* strip, the asymmetric Movies & Anime + Search & AI Clusters + sculpted audio deck
+pair, the Podcasts & Downloads card with its glass orb, and the *Explore All Media* capsule — plus the
+context sheet and immersive player it ships with.
 
-The page is built to the supplied mockup, top to bottom: the PETROS -ART sphere header with
-bell and gold-ringed avatar; the capsule search with a separate round arrow button and
-clustered Film / Series / Anime / Song / Podcast suggestions; the *Meridian of Dust* hero
-with episode line, slider and percent, warm Resume pill and desert-ruins artwork; the
-*Arena / Live Stream* strip with orbit icon, equalizer waveform and round arrow; the pair
-of *Movies & Anime* (cover, Cinema & Shows, trending line, Open Cinema pill) and
-*Search & AI Clusters* (bubble mark, AI Recommendations, Explore pill); the stepped
-*Music & Waveform* panel (*In the End — Linkin Park*, album sleeve, dual waveform, amber
-main button, prev/next and volume pills); the *Podcasts & Downloads* panel (*Glass Station
-Nine — Episode 10*, progress knob, speed and percent, teal glass sphere); and the centred
-`Explore All Media` capsule that opens the archive view.
+On top of that frontend, the staggered spatial entrance is preserved and applied to the new UI:
 
-Every film, series, anime, song and podcast resolves its own cover from an online API at
-run time (iTunes Search via JSONP, Wikipedia page image as fallback) and caches the URL
-locally for 14 days; the generated SVG art stays as the instant/offline fallback. The
-staggered entrance runs on every visit through the Web Animations API, driven by
-`data/motion.json`, and settles into on-demand rendering after 1180 ms
-(see [Motion](docs/MOTION.md)).
+- `src/motion/timeline.json` — the exact windows (0–350 ms ambient, 120–480 header, 220–560 search,
+  300–760 hero, 420–820 arena, 520–980 cards, 680–1120 downloads and explore, settle 1180 ms).
+- `src/motion/reveal.ts` — plays one Web Animation per card (`[data-card]` beats) when the canvas
+  mounts and again on every return from the immersive player, cancels every animation at settle
+  (on-demand rendering), swaps to a 160 ms fade under `prefers-reduced-motion`, and supports
+  `?reveal=hold=<ms>` to pause the entrance for review.
+- `data-card` attributes in `src/App.tsx` and `src/components/PetrosSculptedCards.tsx` mark the beats.
 
-Live at **https://aipetros.xyz/petros-art/**.
+Live: https://aipetros.xyz/petros-art/ · Preview: run the project or open its preview link.
 
-## Files
-
-```
-index.html                 the nine zones, the desert scene, the archive shell
-styles/base.css            tokens, navy-black background, glass surface, pills, sliders, spheres
-styles/canvas.css          the one-column canvas and the shape of every zone
-styles/motion.css          entrance keyframes + on-demand settle rules
-styles/archive.css         archive view and detail sheet
-data/canvas.json           the nine canvas zones (layout contract)
-data/clusters.json         cluster taxonomy: labels, accents, folders, classifier keywords
-data/library.json          development fixtures: download records + sidecars
-data/motion.json           entrance delays, durations, easings and the settle point
-src/core/                  pure logic (no DOM): metadata, classifier, indexer, cluster, pipeline, player, waveform, cover-provider
-src/ui/                    DOM only: covers, cover-api, hydrate, search, archive, audio, downloads, waves, motion, ambience
-tests/core.test.mjs        node:test suite for the core, the cover provider, the entrance plan and the data/HTML contract
-docs/                      ARCHITECTURE.md, MOTION.md, DATA_MODEL.md, schema/*.json
-```
-
-## Run locally
-
-Any static server works, for example from the repository root:
+## Run and check
 
 ```bash
-python3 -m http.server 8080
-# open http://localhost:8080/
+npm install
+npm run dev      # local dev server
+npm run build    # production build into dist/
+node --test tests/reveal.test.mjs
 ```
 
-`fetch` is used for `data/*.json`, so opening `index.html` from `file://` shows the static
-canvas with a boot notice instead of the hydrated cards.
-
-## Verify
-
-```bash
-node --check src/main.js
-node --test tests/core.test.mjs
-```
-
-CI (`.github/workflows/ci.yml`) runs the same checks on every push: syntax check of every
-module, JSON parse of every data file, and the core test suite — including a test that
-proves `index.html`, `data/canvas.json` and `data/motion.json` stay in sync.
-
-## Deploy
-
-The page is plain static files served at `/petros-art/`:
-
-- **aipetros.xyz/petros-art/** — the `petros-art` branch of the deploy workflow in
-  `code-studio` (`.github/workflows/deploy-petros-art.yml`) pulls these files from this
-  public repository, syntax checks them, writes them into the `aipetros.xyz` nginx web root
-  under `petros-art/` and reads the live page back.
-- **Preview** — the repository is tagged as a web app, so Run publishes it to the
-  FreeMilk preview link.
-
-## Extending
-
-- Add a media kind: add a cluster in `data/clusters.json`, then a fixture in
-  `data/library.json`. The classifier, folder plan, archive filter, cluster graph and
-  search suggestions pick it up.
-- Add a download: push a record shaped like `docs/schema/library.schema.json` through
-  `runPipeline(download, clusters)` (exported on `window.PetrosArt`) and re-render.
-- Change the entrance: edit `data/motion.json` only; `docs/MOTION.md` documents the
-  contract.
-
-Docs: [Architecture](docs/ARCHITECTURE.md) · [Motion](docs/MOTION.md) ·
-[Data model](docs/DATA_MODEL.md).
+CI runs install + build + the reveal tests. The deploy workflow in `code-studio`
+(`.github/workflows/deploy-petros-art.yml`) downloads the repository, builds it with Vite and copies
+`dist/` into the `aipetros.xyz` web root under `/petros-art/`.

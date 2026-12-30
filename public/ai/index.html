@@ -10,12 +10,20 @@
   <script>
     // One page, two addresses. Opened at /coach/, its files still live beside
     // the core at /ai/; the base makes every relative link and module resolve
-    // there while the page itself reads its room from the path.
+    // there while the page itself reads its room from the path. A host that
+    // answers /ai without the trailing slash (the preview does) gets a base of
+    // its own, or ./src/main.js would be looked for one folder too high.
     (function () {
+      var base = null;
       if (/\/coach\/?$/i.test(location.pathname)) {
-        var base = document.createElement('base');
-        base.href = '/ai/';
-        document.head.appendChild(base);
+        base = '/ai/';
+      } else if (/\/ai$/i.test(location.pathname)) {
+        base = './ai/';
+      }
+      if (base) {
+        var tag = document.createElement('base');
+        tag.href = base;
+        document.head.appendChild(tag);
       }
     })();
   </script>

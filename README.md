@@ -31,6 +31,22 @@ A three.js core with two modes, both exclusive to the PETROS -ART business:
 
 On top of that frontend, the staggered spatial entrance is preserved and applied to the new UI:
 
+## The search, the AI suggestions and the work page
+
+- `src/data/fmhySources.ts` — the free sources of the FMHY list (`https://fmhy.net`) that play or
+  download a work without an account (Internet Archive, YouTube, Tubi, Vimeo, Dailymotion,
+  SoundCloud, Bandcamp, Free Music Archive, LibriVox), each with its own search link.
+- `src/utils/petrosAiSearch.ts` — sends the query to the Petros AI API with the visitor's taste
+  profile (the kinds they open and what they searched, kept in `localStorage`) and reads back two
+  lists: **video** (film, series, anime, documentary) and **audio** (music, podcast, audiobook, DJ).
+  Every suggestion carries the free source it can be played or downloaded on, with a link built here.
+  When the API is out of reach the app answers from its own library and says so.
+- `src/components/AiSearchPanel.tsx` — the Persian search panel: the query field, the
+  «همه / تصویری / صوتی» filters, the two sections, and a card per work that opens its page.
+- `src/components/WorkDetailPage.tsx` — the Persian RTL glassmorphic work page: the top bar, the
+  layered hero panel with the player bar (progress, waveform, status pills), the metadata facts,
+  the synopsis, the technical badges and the «پیشنهادهای مشابه» shelf.
+
 - `src/motion/timeline.json` — the exact windows (0–350 ms ambient, 120–480 header, 220–560 search,
   300–760 hero, 420–820 arena, 520–980 cards, 680–1120 downloads and the AI portal, settle 1180 ms).
 - `src/motion/reveal.ts` — plays one Web Animation per card (`[data-card]` beats) when the canvas

@@ -14,6 +14,9 @@ import {
   PodcastsDownloadsCard,
 } from './components/PetrosSculptedCards';
 import { IridescentGlassOrb } from './components/PetrosVisuals';
+import { AiSearchPanel } from './components/AiSearchPanel';
+import { WorkDetailPage } from './components/WorkDetailPage';
+import { WorkItem } from './utils/petrosAiSearch';
 import { runReveal } from './motion/reveal';
 
 interface AudioDeckPreset {
@@ -50,6 +53,9 @@ const AUDIO_DECK_TRACKS: AudioDeckPreset[] = [
 export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sheetMode, setSheetMode] = useState<PetrosSheetMode>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchResults, setSearchResults] = useState<WorkItem[]>([]);
+  const [detailWork, setDetailWork] = useState<WorkItem | null>(null);
   const [screeningItem, setScreeningItem] = useState<MediaItem | null>(null);
   const [screeningPlaying, setScreeningPlaying] = useState(true);
   const [screeningPosSec, setScreeningPosSec] = useState(4180);
@@ -95,7 +101,11 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (screeningItem) {
+        if (detailWork) {
+          setDetailWork(null);
+        } else if (searchOpen) {
+          setSearchOpen(false);
+        } else if (screeningItem) {
           setScreeningItem(null);
         } else if (sheetMode) {
           setSheetMode(null);
@@ -104,7 +114,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screeningItem, sheetMode]);
+  }, [screeningItem, sheetMode, searchOpen, detailWork]);
 
   // Staggered spatial entrance: every card reveals on each visit to the canvas.
   // useLayoutEffect starts the beats before the first paint, so nothing flashes.
@@ -305,7 +315,8 @@ export default function App() {
             data-card="search"
             onSubmit={(e) => {
               e.preventDefault();
-              setSheetMode('search');
+              setSheetMode(null);
+              setSearchOpen(true);
             }}
             className="flex items-center gap-[2.3cqw]"
           >
@@ -443,6 +454,27 @@ export default function App() {
           setBannerDlPct((p) => (p >= 100 ? 84 : Math.min(100, p + 8)));
         }}
       />
+
+      {/* PETROS -ART AI SEARCH: results split into video and audio, each work opens its page */}
+      {searchOpen && !detailWork ? (
+        <AiSearchPanel
+          initialQuery={searchQuery}
+          onOpen={(work, results) => {
+            setSearchResults(results);
+            setDetailWork(work);
+          }}
+          onClose={() => setSearchOpen(false)}
+        />
+      ) : null}
+
+      {detailWork ? (
+        <WorkDetailPage
+          work={detailWork}
+          similar={searchResults.filter((one) => one.id !== detailWork.id)}
+          onBack={() => setDetailWork(null)}
+          onOpen={(work) => setDetailWork(work)}
+        />
+      ) : null}
     </div>
   );
 }

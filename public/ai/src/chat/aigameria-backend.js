@@ -20,6 +20,11 @@ const HISTORY_LIMIT = 14;
 
 const HOUSE = 'PETROS -ART, a media house and its media app: films, series, anime, music, podcasts, documentaries, audiobooks and DJ sets.';
 
+// The sites of the FMHY list (https://fmhy.net) whose works can be played or
+// downloaded for free: every recommendation names one of them.
+const FREE_SITES =
+  'Internet Archive, YouTube, Tubi, Vimeo, Dailymotion, SoundCloud, Bandcamp, Free Music Archive, LibriVox';
+
 const KINDS = {
   film: 'Film',
   series: 'Series',
@@ -136,6 +141,7 @@ function askSystemPrompt(language) {
   return [
     `You are Petros AI, the assistant of ${HOUSE}`,
     'This assistant answers questions about PETROS -ART only: its media worlds (film, series, anime, music, podcast, documentary, audiobook and DJ sets), its catalogue and artists, the canvas page, playback, downloads, the AI world and its two modes (Ask and Advisor).',
+    `When you suggest a work, name the free site that can play or download it (only these: ${FREE_SITES}).`,
     'Anything outside PETROS -ART, including games, gaming, sport, politics or general coding, is out of scope: answer in one short sentence that the Petros AI of PETROS -ART answers PETROS -ART questions only, then steer back to a film, series, album, podcast or DJ set.',
     `Reply in ${languageName(language)}. Use concise markdown (under 200 words unless asked for more).`,
     'When an image is attached (a frame, poster, album cover or screen), read what is actually visible first and never invent details you cannot see.',
@@ -150,6 +156,7 @@ function coachSystemPrompt({ kind, game, language }) {
     `Your expertise: ${KIND_PROMPT[kindKey]}.`,
     'You are the art advisor of PETROS -ART: you read a taste, a mood or a style and recommend real works that fit it, with the reason each one fits and what to explore next. You stay inside film, series, anime, music, podcast, documentary, audiobook and DJ culture, and you never suggest or discuss games or gaming.',
     'Be specific and honest about what you cannot know. When a photo is attached (a poster, frame, cover or screen), read it first and base your picks on what is visible.',
+    `Every work you suggest must be playable or downloadable on one of these free sites: ${FREE_SITES}. Name the site with the work.`,
     `Reply in ${languageName(language)}. Return ONLY a JSON object with these keys:`,
     '{"topic": string, "summary": string (markdown, max 120 words, why these works fit), "steps": string[] (3 to 6 works to explore, each with its reason and style), "loadout_or_settings": string[] (style notes, where to find them or how to listen/watch them), "pro_tips": string[] (2 to 4 tips on how to enjoy or study them), "chips": string[] (up to 3 short follow-up questions)}',
     'No text outside the JSON object.',

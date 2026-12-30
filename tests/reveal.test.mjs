@@ -28,6 +28,38 @@ test('every AI world module parses, so one bad quote cannot blank the page', asy
   }
 });
 
+test('the search splits video and audio and every suggestion names a free FMHY source', async () => {
+  const sources = await read('src/data/fmhySources.ts');
+  for (const site of [
+    'archive.org', 'youtube.com', 'tubitv.com', 'vimeo.com',
+    'soundcloud.com', 'bandcamp.com', 'freemusicarchive.org', 'librivox.org',
+  ]) {
+    assert.ok(sources.includes(site), `the free source ${site} is missing`);
+  }
+  assert.ok(sources.includes('fmhy.net'));
+  const search = await read('src/utils/petrosAiSearch.ts');
+  assert.ok(search.includes('https://aipetros.xyz/v1'));
+  assert.ok(search.includes("MODEL = 'petros-auto'"));
+  assert.ok(search.includes('readTaste'), 'the visitor profile is not read');
+  assert.ok(search.includes('petros-art.taste'));
+  assert.ok(search.includes('video') && search.includes('audio'));
+  const panel = await read('src/components/AiSearchPanel.tsx');
+  assert.ok(panel.includes('تصویری'), 'the video section is missing');
+  assert.ok(panel.includes('صوتی'), 'the audio section is missing');
+  assert.ok(panel.includes('fmhy.net'));
+  const page = await read('src/components/WorkDetailPage.tsx');
+  for (const text of ['جزئیات اثر', 'شناسنامه اثر', 'پیشنهادهای مشابه', 'Hi-Res Audio', 'IMDb']) {
+    assert.ok(page.includes(text), `the work page is missing «${text}»`);
+  }
+  assert.ok(page.includes('dir="rtl"'));
+  assert.ok(appSource.includes('AiSearchPanel') && appSource.includes('WorkDetailPage'));
+  assert.ok(!appSource.includes("setSheetMode('search')"), 'the old search sheet still opens');
+  const css = await read('src/index.css');
+  assert.ok(css.includes('.gd-hero') && css.includes('.ar-panel') && css.includes("'Vazirmatn'"));
+  const html = await read('index.html');
+  assert.ok(html.includes('family=Vazirmatn'));
+});
+
 test('the reveal timeline keeps the designed stagger windows', () => {
   const expected = {
     ambience: [0, 350],

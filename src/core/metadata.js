@@ -3,7 +3,8 @@ const AUDIO_EXT = new Set(['mp3', 'flac', 'm4a', 'wav', 'ogg', 'opus', 'aac', 'a
 const QUALITY_TOKENS = new Set([
   '2160p', '1440p', '1080p', '720p', '480p', '4k',
   'hdr', 'hdr10', 'dv', 'remux', 'bluray', 'web-dl', 'webdl', 'webrip',
-  'x265', 'x264', 'hevc', 'h264', 'aac', 'dts', 'proper', 'repack', 'amzn', 'nf'
+  'x265', 'x264', 'hevc', 'h264', 'aac', 'dts', 'proper', 'repack', 'amzn', 'nf',
+  'web', 'dl', 'blu', 'ray'
 ]);
 
 export function splitExt(name) {
@@ -14,7 +15,7 @@ export function splitExt(name) {
 }
 
 function stripQualityTokens(text) {
-  const parts = text.split(/[ ._\-()[\]{}]+/).filter(Boolean);
+  const parts = text.split(/[ ._()[\]{}]+/).filter(Boolean);
   const kept = parts.filter((token) => !QUALITY_TOKENS.has(token.toLowerCase()));
   return kept.join(' ');
 }

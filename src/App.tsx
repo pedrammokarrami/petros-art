@@ -389,6 +389,27 @@ export default function App() {
               />
             </button>
           </div>
+
+          {/* 8. ENTER PETROS AI WORLD (ported from Aigameria): the AI core with Ask + Media Coach */}
+          <div className="pb-[1cqw] flex justify-center">
+            <a
+              href="./ai/"
+              aria-label="Enter the Petros AI world"
+              className="smoked-capsule-amber rounded-full inline-flex items-center font-semibold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebae67]"
+              style={{
+                padding: '2.4cqw 5.2cqw',
+                gap: '2.2cqw',
+                fontSize: '3.2cqw',
+              }}
+            >
+              <IridescentGlassOrb size={18} className="!w-[5cqw] !h-[5cqw]" />
+              <span>Enter Petros AI</span>
+              <ArrowRight
+                className="text-[#f5d09c] shrink-0"
+                style={{ width: '3.4cqw', height: '3.4cqw' }}
+              />
+            </a>
+          </div>
         </main>
       )}
 

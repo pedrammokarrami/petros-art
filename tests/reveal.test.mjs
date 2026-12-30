@@ -76,3 +76,30 @@ test('the frontend uses the repository build layout with relative asset paths', 
   const html = await read('index.html');
   assert.ok(html.includes('PETROS -ART'));
 });
+
+test('the AI world keeps the Aigameria core and is wired to the Petros AI API', async () => {
+  const html = await read('public/ai/index.html');
+  assert.ok(html.includes('PETROS -ART — AI World'));
+  assert.ok(html.includes('id="lensShelf"'));
+  assert.ok(html.includes('data-lens="ask"'));
+  assert.ok(html.includes('data-lens="coach"'));
+  for (const kind of ['film', 'series', 'anime', 'music', 'podcast', 'documentary', 'audiobook', 'dj']) {
+    assert.ok(html.includes(`data-kind="${kind}"`), `lens shelf is missing the ${kind} chip`);
+  }
+  const backend = await read('public/ai/src/chat/aigameria-backend.js');
+  assert.ok(backend.includes('https://aipetros.xyz/v1'));
+  assert.ok(backend.includes("MODEL = 'petros-auto'"));
+  assert.ok(backend.includes("type: 'image_url'"), 'photos are not sent as an image_url content part');
+  assert.ok(backend.includes('structured'), 'coach plans are not structured');
+  for (const kind of ['film:', 'series:', 'anime:', 'music:', 'podcast:', 'documentary:', 'audiobook:', 'dj:']) {
+    assert.ok(backend.includes(kind), `coach prompt is missing the ${kind} expertise`);
+  }
+  const main = await read('public/ai/src/main.js');
+  assert.ok(main.includes('PETROS -ART Media Coach'));
+  assert.ok(main.includes('kind: lens.kind'));
+  const voice = await read('public/ai/src/chat/voice.js');
+  assert.ok(voice.includes("type: 'input_audio'"));
+  const app = await read('src/App.tsx');
+  assert.ok(app.includes('href="./ai/"'), 'the canvas has no entry button for the AI world');
+  assert.ok(app.includes('Enter Petros AI'));
+});

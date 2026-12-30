@@ -102,10 +102,10 @@ test('the AI world keeps the Aigameria core and is wired to the Petros AI API', 
   const app = await read('src/App.tsx');
   assert.ok(app.includes('href="./ai/"'), 'the canvas has no entry button for the AI world');
   assert.ok(!app.includes('Explore All Media'), 'the Explore All Media capsule is gone from the bottom of the canvas');
-  assert.ok(app.includes('./src/assets/images/nav-wing.svg'), 'the bottom nav is missing the Aigameria wing');
-  assert.ok(app.includes('./src/assets/images/nav-center.svg'), 'the bottom nav is missing the Aigameria centre key');
+  assert.ok(app.includes('./src/assets/images/ai-dock-reactor.jpg'), 'the bottom dock is missing the aigameria.com reactor photo');
+  assert.ok(app.includes('petrosDockSilhouette'), 'the dock photo is not clipped to the reactor silhouette');
   const css = await read('src/index.css');
-  assert.ok(css.includes('.petros-bottom-nav') && css.includes('petrosCenterPulse'));
+  assert.ok(css.includes('.petros-dock') && css.includes('clip-path: url(#petrosDockSilhouette)'));
 });
 
 test('the canvas paints the Aigameria corridor backdrop behind the ambience layer', async () => {

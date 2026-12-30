@@ -201,43 +201,68 @@
     0 10px 22px -6px rgba(0, 0, 0, 0.85);
 }
 
-/* Aigameria bottom nav, scaled to the canvas: dark chrome wing with the glowing AI portal */
-.petros-bottom-nav {
+/* aigameria.com reactor dock, used here as the PETROS AI portal */
+.petros-dock {
   position: relative;
+  display: block;
   width: 100cqw;
-  height: 27.78cqw;
+  aspect-ratio: 4 / 1;
+  pointer-events: auto;
+  filter: drop-shadow(0 -8px 24px rgba(0, 0, 0, 0.88));
+  transition: filter 180ms var(--ease-ui), transform 120ms var(--ease-ui);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.petros-dock-clip-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
   pointer-events: none;
 }
 
-.petros-nav-wing {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100cqw;
-  height: 15.28cqw;
-}
-
-.petros-nav-center {
-  position: absolute;
-  left: 36.11cqw;
-  bottom: 1.11cqw;
-  width: 27.78cqw;
-  height: 27.78cqw;
-  display: block;
-  border-radius: 50%;
-  pointer-events: auto;
-  animation: petrosCenterPulse 2s ease-in-out infinite;
-}
-
-.petros-nav-center img {
+.petros-dock-photo-wrap {
+  position: relative;
   width: 100%;
   height: 100%;
-  display: block;
+  -webkit-clip-path: url(#petrosDockSilhouette);
+  clip-path: url(#petrosDockSilhouette);
+  overflow: hidden;
 }
 
-@keyframes petrosCenterPulse {
-  0%, 100% { filter: brightness(1) drop-shadow(0 0 3px rgba(0, 212, 255, 0.4)); }
-  50% { filter: brightness(1.16) drop-shadow(0 0 10px rgba(0, 212, 255, 0.8)); }
+.petros-dock-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.petros-dock-orb {
+  position: absolute;
+  left: 37.5%;
+  top: 2%;
+  width: 25%;
+  height: 94%;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: background 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui);
+}
+
+@media (hover: hover) {
+  .petros-dock:hover {
+    filter: drop-shadow(0 -8px 24px rgba(0, 0, 0, 0.88)) brightness(1.06);
+  }
+
+  .petros-dock:hover .petros-dock-orb {
+    background: radial-gradient(circle, rgba(145, 240, 255, 0.2) 0%, transparent 70%);
+    box-shadow: 0 0 24px rgba(103, 232, 249, 0.45);
+  }
+}
+
+.petros-dock:active {
+  transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -249,8 +274,9 @@
     transform: none !important;
   }
 
-  .petros-nav-center {
-    animation: none !important;
+  .petros-dock,
+  .petros-dock-orb {
+    transition: none !important;
   }
 }
 

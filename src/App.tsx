@@ -385,33 +385,29 @@ export default function App() {
             onTogglePauseDownload={handleToggleBannerDownload}
           />
 
-          {/* 7. PETROS AI PORTAL — Aigameria's bottom nav: dark chrome wing + pulsing centre key */}
-          <nav
+          {/* 7. PETROS AI PORTAL — the aigameria.com reactor dock: photo wing clipped to its silhouette */}
+          <a
             data-card="portal"
+            href="./ai/"
             aria-label="Enter the Petros AI world"
-            className="petros-bottom-nav"
+            className="petros-dock focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67e8f9]"
           >
-            <img
-              className="petros-nav-wing"
-              src="./src/assets/images/nav-wing.svg"
-              width={360}
-              height={55}
-              alt=""
-              aria-hidden="true"
-            />
-            <a
-              className="petros-nav-center"
-              href="./ai/"
-              aria-label="Enter the Petros AI world"
-            >
+            <svg width="0" height="0" className="petros-dock-clip-defs" aria-hidden="true">
+              <defs>
+                <clipPath id="petrosDockSilhouette" clipPathUnits="objectBoundingBox">
+                  <path d="M 0,0.44 L 0.085,0.23 Q 0.16,0.175 0.275,0.155 L 0.285,0.105 L 0.365,0.105 L 0.376,0.16 C 0.402,0.03 0.452,0 0.5,0 C 0.548,0 0.598,0.03 0.624,0.16 L 0.635,0.105 L 0.715,0.105 L 0.725,0.155 Q 0.84,0.175 0.915,0.23 L 1,0.44 L 1,1 L 0,1 Z" />
+                </clipPath>
+              </defs>
+            </svg>
+            <div className="petros-dock-photo-wrap">
               <img
-                src="./src/assets/images/nav-center.svg"
-                width={100}
-                height={100}
+                src="./src/assets/images/ai-dock-reactor.jpg"
                 alt=""
+                className="petros-dock-photo"
               />
-            </a>
-          </nav>
+            </div>
+            <span className="petros-dock-orb" aria-hidden="true" />
+          </a>
         </main>
       )}
 

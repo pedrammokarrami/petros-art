@@ -6,8 +6,9 @@ container-query scaled) and keeps every card shape and proportion of the referen
 unequal bell and HU badge, capsule search with its round arrow, the *Meridian of Dust* hero, the
 *Arena / Live Stream* strip, the asymmetric Movies & Anime + Search & AI Clusters + sculpted audio deck
 pair, and the Podcasts & Downloads card with its glass orb — plus the
-context sheet and immersive player it ships with. At the bottom sits Aigameria's bottom nav
-(`nav-wing.svg` + `nav-center.svg`) as the portal to the PETROS -ART AI world in `public/ai/`.
+context sheet and immersive player it ships with. At the bottom sits the aigameria.com reactor dock
+(`ai-dock-reactor.jpg`, clipped to its silhouette) as the portal to the PETROS -ART AI world in
+`public/ai/`.
 
 On top of that frontend, the staggered spatial entrance is preserved and applied to the new UI:
 

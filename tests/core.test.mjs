@@ -228,3 +228,30 @@ test('canvas data and index.html stay in sync', () => {
   assert.ok(html.includes('src/main.js'));
   assert.ok(!/role="tablist"[\s\S]*bottom-nav/.test(html));
 });
+
+test('every element id the UI modules ask for exists in index.html', async () => {
+  const htmlIds = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]));
+  const modules = [
+    'src/main.js',
+    'src/ui/motion.js',
+    'src/ui/ambience.js',
+    'src/ui/hydrate.js',
+    'src/ui/search.js',
+    'src/ui/archive.js',
+    'src/ui/audio.js',
+    'src/ui/downloads.js',
+    'src/ui/covers.js'
+  ];
+  for (const module of modules) {
+    const source = await readFile(path.join(root, module), 'utf8');
+    for (const match of source.matchAll(/getElementById\('([^']+)'\)/g)) {
+      assert.ok(htmlIds.has(match[1]), `${module} asks for #${match[1]}, which index.html does not have`);
+    }
+    for (const match of source.matchAll(/data-(card|cover|download)="([a-z]+)"/g)) {
+      assert.ok(
+        html.includes(`data-${match[1]}="${match[2]}"`),
+        `${module} asks for data-${match[1]}="${match[2]}", which index.html does not have`
+      );
+    }
+  }
+});

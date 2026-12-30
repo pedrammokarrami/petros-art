@@ -1,86 +1,93 @@
 {
   "schema": "petros-art.canvas/v1",
-  "description": "The nine zones of the unified canvas, their grid placement and their role. Text is rendered by index.html; this file describes the layout contract used by docs, tests and future views.",
+  "description": "The nine zones of the canvas, drawn as one phone-width column (max 470px) where every control keeps its own shape: glass pills, round icon buttons, stepped music panel, glass spheres. index.html renders the copy and artwork; this file is the layout contract read by docs, tests and later views.",
   "grid": {
-    "desktop": { "columns": 12, "gap": "20px", "maxWidth": "1500px" },
-    "mid": { "columns": 8, "minWidth": 861, "maxWidth": 1180 },
-    "mobile": { "columns": 1, "maxWidth": 860, "order": "DOM order, no bottom tab bar, no hamburger" }
+    "columns": 1,
+    "maxWidth": "470px",
+    "order": "DOM order: header, search, hero, arena, movies + clusters + music pair, downloads, explore",
+    "rules": [
+      "no bottom tab bar",
+      "no hamburger menu",
+      "no row of equal buttons: each control has its own size, weight and shape"
+    ]
   },
   "cards": [
     {
       "id": "header",
-      "area": "header",
       "title": "PETROS -ART",
-      "integrations": ["ambience"],
-      "kind": "brand",
-      "span": { "desktop": "1 / -1", "mid": "1 / -1", "mobile": "1 / -1" },
-      "action": { "label": "Notifications and profile", "controls": ["notify", "user-badge"] }
+      "kind": "brand-bar",
+      "layout": "teal glass sphere + wordmark on the left, round bell button and gold-ringed avatar on the right",
+      "action": { "label": "Notifications and profile", "controls": ["notify", "avatar"] }
     },
     {
       "id": "search",
-      "area": "search",
       "title": "Search",
       "kind": "capsule-search",
-      "span": { "desktop": "1 / span 7", "mid": "1 / -1", "mobile": "1 / -1" },
-      "action": { "label": "Search the archive", "controls": ["search-input", "search-go"], "output": "clustered suggestions grouped by Film, Series, Anime, Song, Podcast" }
+      "layout": "glass capsule with magnifier inside, separate round arrow button to its right",
+      "action": {
+        "label": "Search movies, music, anime, podcasts...",
+        "controls": ["search-input", "search-go"],
+        "output": "clustered suggestions grouped by Film, Series, Anime, Song, Podcast"
+      }
     },
     {
       "id": "hero",
-      "area": "hero",
       "title": "Meridian of Dust",
+      "subtitle": "S1 · E3: The Lost Threshold",
       "kind": "hero",
-      "span": { "desktop": "1 / span 8", "mid": "1 / -1", "mobile": "1 / -1" },
-      "scene": "desert architecture at sunset",
+      "layout": "title, episode line, slider with knob and percent, warm Resume pill on the left; desert ruins artwork on the right",
+      "scene": "sandstone arch ruins at golden hour",
       "action": { "label": "Resume", "controls": ["hero-resume"], "progress": "#hero-progress-fill" }
     },
     {
       "id": "arena",
-      "area": "arena",
       "title": "Arena / Live Stream",
+      "subtitle": "Live / Live Stream • Distinct Controls",
       "kind": "strip",
-      "span": { "desktop": "1 / -1", "mid": "1 / -1", "mobile": "1 / -1" },
+      "layout": "orbit sphere icon, copy, warm equalizer waveform, round arrow button",
       "action": { "label": "Play live stream", "controls": ["arena-toggle"], "waveform": "#arena-wave" }
     },
     {
       "id": "movies",
-      "area": "movies",
       "title": "Movies & Anime",
-      "kind": "vertical-column",
-      "span": { "desktop": "1 / span 3", "mid": "1 / span 3", "mobile": "1 / -1" },
+      "kind": "column-card",
+      "layout": "left column of the pair: cover artwork, Cinema & Shows line, trending line, Open Cinema pill",
       "action": { "label": "Open Cinema", "controls": ["movies-open"] }
     },
     {
       "id": "clusters",
-      "area": "clusters",
       "title": "Search & AI Clusters",
-      "kind": "compact-graph",
-      "span": { "desktop": "9 / -1", "mid": "4 / span 5", "mobile": "1 / -1" },
+      "subtitle": "AI Recommendations",
+      "kind": "compact-card",
+      "layout": "bubble cluster mark, copy and an Explore pill on the right column above the music module",
       "action": { "label": "Explore", "controls": ["clusters-explore"], "graph": "#cluster-graph" }
     },
     {
       "id": "music",
-      "area": "music",
       "title": "Music & Waveform",
-      "kind": "audio-module",
-      "span": { "desktop": "4 / span 6", "mid": "1 / span 5", "mobile": "1 / -1" },
-      "sample": { "title": "In the End", "artist": "Linkin Park" },
-      "action": { "label": "Play", "controls": ["music-prev", "music-toggle", "music-next", "music-volume"], "waveform": "#music-wave" }
+      "kind": "stepped-audio-module",
+      "layout": "stepped top-left tab, wide waveform, album sleeve with compact waveform and title line, amber main button, prev/next pill, volume pill",
+      "sample": { "title": "In the End", "artist": "Linkin Park", "time": "03:36" },
+      "action": {
+        "label": "Play",
+        "controls": ["music-toggle", "music-prev", "music-next", "music-volume-down", "music-volume-up"],
+        "waveform": "#music-wave"
+      }
     },
     {
       "id": "downloads",
-      "area": "downloads",
       "title": "Podcasts & Downloads",
+      "subtitle": "Glass Station Nine — Episode 10",
       "kind": "download-panel",
-      "span": { "desktop": "10 / -1", "mid": "6 / span 3", "mobile": "1 / -1" },
-      "sample": { "show": "Glass Station Nine", "episode": "Episode 10" },
-      "action": { "label": "Downloading", "controls": ["dl-orb"] }
+      "layout": "thumbnail with download mark, warm progress bar with knob, speed and percent, teal glass sphere, round arrow button",
+      "sample": { "show": "Glass Station Nine", "episode": "Episode 10", "speed": "4.2 MB/s", "percent": "84%" },
+      "action": { "label": "Downloading", "controls": ["dl-orb", "dl-open"] }
     },
     {
       "id": "explore",
-      "area": "explore",
       "title": "Explore All Media",
       "kind": "floating-capsule",
-      "span": { "desktop": "1 / -1", "mid": "1 / -1", "mobile": "1 / -1" },
+      "layout": "centred glass capsule at the bottom of the canvas opening the archive view",
       "action": { "label": "Explore All Media", "controls": ["explore-all"] }
     }
   ]

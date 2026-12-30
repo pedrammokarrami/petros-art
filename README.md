@@ -1,13 +1,20 @@
 # PETROS -ART
 
-A single-page glass media canvas and smart archive: a dark graphite/warm-black board with
-smoked-glass panels, a lit orb brand mark, a capsule search that suggests results grouped
-by Film / Series / Anime / Song / Podcast, a hero feature (*Meridian of Dust*), a live
-Arena strip, a Movies & Anime column, a cluster graph, a music module (*In the End —
-Linkin Park*), a download panel (*Glass Station Nine — Episode 10*) and a floating
-`Explore All Media` capsule that opens the full archive.
+A single-page glass media canvas drawn as one phone-width column (max 470px), every zone
+keeping its own shape: a navy-black glass board with teal spheres, warm amber progress and
+waveforms, and no bottom tab bar, no hamburger and no row of equal buttons.
 
-No bottom tab bar, no hamburger, no uniform card grid, no build step.
+The page is built to the supplied mockup, top to bottom: the PETROS -ART sphere header with
+bell and gold-ringed avatar; the capsule search with a separate round arrow button and
+clustered Film / Series / Anime / Song / Podcast suggestions; the *Meridian of Dust* hero
+with episode line, slider and percent, warm Resume pill and desert-ruins artwork; the
+*Arena / Live Stream* strip with orbit icon, equalizer waveform and round arrow; the pair
+of *Movies & Anime* (cover, Cinema & Shows, trending line, Open Cinema pill) and
+*Search & AI Clusters* (bubble mark, AI Recommendations, Explore pill); the stepped
+*Music & Waveform* panel (*In the End — Linkin Park*, album sleeve, dual waveform, amber
+main button, prev/next and volume pills); the *Podcasts & Downloads* panel (*Glass Station
+Nine — Episode 10*, progress knob, speed and percent, teal glass sphere); and the centred
+`Explore All Media` capsule that opens the archive view.
 
 Live at **https://aipetros.xyz/petros-art/**.
 
@@ -15,8 +22,8 @@ Live at **https://aipetros.xyz/petros-art/**.
 
 ```
 index.html                 the nine zones, the desert scene, the archive shell
-styles/base.css            tokens, warm-dark background, glass surface, buttons
-styles/canvas.css          asymmetric grid, per-zone styling, tablet/phone layouts
+styles/base.css            tokens, navy-black background, glass surface, pills, sliders, spheres
+styles/canvas.css          the one-column canvas and the shape of every zone
 styles/motion.css          entrance keyframes + on-demand settle rules
 styles/archive.css         archive view and detail sheet
 data/canvas.json           the nine canvas zones (layout contract)

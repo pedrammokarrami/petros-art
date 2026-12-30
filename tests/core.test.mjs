@@ -221,7 +221,22 @@ test('canvas data and index.html stay in sync', () => {
     assert.ok(html.includes(`data-card="${id}"`), `index.html is missing the ${id} zone`);
     assert.ok(motion.entrance[id], `motion.json is missing the ${id} entrance`);
   }
-  for (const label of ['Meridian of Dust', 'Resume', 'Arena', 'Open Cinema', 'Explore All Media', 'In the End', 'Glass Station Nine', 'Episode 10']) {
+  for (const label of [
+    'Meridian of Dust',
+    'S1 · E3: The Lost Threshold',
+    'Resume',
+    'Arena / Live Stream',
+    'Movies &amp; Anime',
+    'Cinema &amp; Shows',
+    'Open Cinema',
+    'Search &amp; AI Clusters',
+    'AI Recommendations',
+    'In the End — Linkin Park',
+    'Podcasts &amp; Downloads',
+    'Glass Station Nine — Episode 10',
+    'Explore All Media',
+    'Search movies, music, anime, podcasts...'
+  ]) {
     assert.ok(html.includes(label), `index.html is missing "${label}"`);
   }
   assert.ok(html.includes('styles/motion.css'));

@@ -2,7 +2,6 @@ import { loadCanvasData } from './core/loader.js';
 import { runPipelineAll } from './core/pipeline.js';
 import { buildClusters } from './core/cluster.js';
 import { createPlayer } from './core/player.js';
-import { formatPercent } from './core/format.js';
 import { initMotion } from './ui/motion.js';
 import { initAmbience } from './ui/ambience.js';
 import { hydrate } from './ui/hydrate.js';
@@ -61,8 +60,6 @@ async function boot() {
       heroButton.classList.add('is-playing');
       const label = heroButton.querySelector('.btn-label');
       if (label) label.textContent = 'Playing';
-      const note = document.querySelector('.hero-note');
-      if (note) note.textContent = `Resuming from ${formatPercent(position)}`;
     });
   }
 
@@ -79,6 +76,9 @@ async function boot() {
 
   const exploreAll = document.getElementById('explore-all');
   if (exploreAll) exploreAll.addEventListener('click', () => archive.open({}));
+
+  const dlOpen = document.getElementById('dl-open');
+  if (dlOpen) dlOpen.addEventListener('click', () => archive.open({ category: 'podcast' }));
 
   window.PetrosArt = {
     version: '1.0.0',

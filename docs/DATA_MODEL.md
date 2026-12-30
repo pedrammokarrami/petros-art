@@ -12,14 +12,14 @@ contract the docs, tests and future views read.
 ```json
 {
   "schema": "petros-art.canvas/v1",
+  "grid": { "columns": 1, "maxWidth": "470px" },
   "cards": [
     {
       "id": "hero",
-      "area": "hero",
       "title": "Meridian of Dust",
+      "subtitle": "S1 · E3: The Lost Threshold",
       "kind": "hero",
-      "span": { "desktop": "1 / span 8", "mid": "1 / -1", "mobile": "1 / -1" },
-      "scene": "desert architecture at sunset",
+      "layout": "title, episode line, slider with knob and percent, warm Resume pill on the left; desert ruins artwork on the right",
       "action": {
         "label": "Resume",
         "controls": ["hero-resume"],
@@ -28,14 +28,12 @@ contract the docs, tests and future views read.
     },
     {
       "id": "music",
-      "area": "music",
       "title": "Music & Waveform",
-      "kind": "audio-module",
-      "span": { "desktop": "4 / span 6", "mid": "1 / span 5", "mobile": "1 / -1" },
-      "sample": { "title": "In the End", "artist": "Linkin Park" },
+      "kind": "stepped-audio-module",
+      "sample": { "title": "In the End", "artist": "Linkin Park", "time": "03:36" },
       "action": {
         "label": "Play",
-        "controls": ["music-prev", "music-toggle", "music-next", "music-volume"],
+        "controls": ["music-toggle", "music-prev", "music-next", "music-volume-down", "music-volume-up"],
         "waveform": "#music-wave"
       }
     }

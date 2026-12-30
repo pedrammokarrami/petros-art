@@ -53,9 +53,9 @@ export function initSearch({ index, clusterModel, archive }) {
           <span class="search-group-label" style="--accent: ${escapeHTML(cluster.accent)}">${escapeHTML(cluster.label)}</span>
           <ul class="search-list">${items
             .map(
-              (item) => `<li><button type="button" class="search-row" data-item="${escapeHTML(item.id)}">
-                <span class="search-row-title">${escapeHTML(item.title)}</span>
-                <span class="search-row-meta">${escapeHTML(itemSubtitle(item))}</span>
+              (item) => `<li><button type="button" class="sugg-row" data-item="${escapeHTML(item.id)}">
+                <span class="sugg-title">${escapeHTML(item.title)}</span>
+                <span class="sugg-meta">${escapeHTML(itemSubtitle(item))}</span>
               </button></li>`
             )
             .join('')}</ul>
@@ -64,7 +64,7 @@ export function initSearch({ index, clusterModel, archive }) {
       .join('');
 
     panel.hidden = false;
-    rows = [...panel.querySelectorAll('.search-row')];
+    rows = [...panel.querySelectorAll('.sugg-row')];
     active = rows.length ? 0 : -1;
     paintActive();
   }
@@ -111,7 +111,7 @@ export function initSearch({ index, clusterModel, archive }) {
   });
 
   panel.addEventListener('click', (event) => {
-    const row = event.target.closest('.search-row');
+    const row = event.target.closest('.sugg-row');
     if (!row) return;
     commit(row.dataset.item || null);
   });

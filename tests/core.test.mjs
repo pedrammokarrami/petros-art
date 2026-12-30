@@ -16,8 +16,11 @@ import {
   buildCoverQuery,
   getCachedCover,
   pickArtwork,
+  pickTvmazeImage,
   pickWikipediaThumbnail,
+  providerFor,
   saveCachedCover,
+  tvmazeSearchUrl,
   upgradeArtworkUrl,
   wikipediaSearchUrl
 } from '../src/core/cover-provider.js';
@@ -297,14 +300,20 @@ test('cover provider builds a distinct online query per item and upgrades artwor
   }
 
   const song = index.items.find((item) => item.id === 'in-the-end');
-  assert.deepEqual(buildCoverQuery(song), { term: 'In the End Linkin Park', media: 'music', entity: 'album' });
+  assert.deepEqual(buildCoverQuery(song), { term: 'In the End Linkin Park', media: 'music', entity: 'song' });
+  assert.equal(providerFor(song), 'itunes');
   const film = index.items.find((item) => item.id === 'dune');
   assert.equal(buildCoverQuery(film).media, 'movie');
   assert.equal(buildCoverQuery(film).term, 'Dune 2021');
+  assert.equal(providerFor(film), 'wikipedia');
   const series = index.items.find((item) => item.id === 'severance');
   assert.equal(buildCoverQuery(series).media, 'tvShow');
+  assert.equal(providerFor(series), 'tvmaze');
+  const anime = index.items.find((item) => item.id === 'spirited-away');
+  assert.equal(providerFor(anime), 'wikipedia');
   const podcast = index.items.find((item) => item.id === 'glass-station-nine');
   assert.equal(buildCoverQuery(podcast).media, 'podcast');
+  assert.equal(providerFor(podcast), 'itunes');
 
   assert.equal(
     upgradeArtworkUrl('https://is1-ssl.mzstatic.com/image/thumb/a/b/100x100bb.jpg'),
@@ -330,12 +339,18 @@ test('cover provider builds a distinct online query per item and upgrades artwor
   const wikiUrl = wikipediaSearchUrl(film);
   assert.ok(wikiUrl.startsWith('https://en.wikipedia.org/w/api.php?'));
   assert.ok(wikiUrl.includes('origin=*'));
+  assert.ok(wikiUrl.includes('pilicense=any'));
   assert.equal(wikipediaSearchUrl(song), null);
   assert.equal(
     pickWikipediaThumbnail({ query: { pages: { 1: { thumbnail: { source: 'https://upload.wikimedia.org/poster.jpg' } } } } }),
     'https://upload.wikimedia.org/poster.jpg'
   );
   assert.equal(pickWikipediaThumbnail({ query: { pages: { 1: { thumbnail: { source: 'http://insecure' } } } } }), null);
+
+  assert.equal(tvmazeSearchUrl(series), 'https://api.tvmaze.com/singlesearch/shows?q=Severance');
+  assert.equal(tvmazeSearchUrl(song), null);
+  assert.equal(pickTvmazeImage({ image: { medium: 'https://static.tvmaze.com/a.jpg', original: 'https://static.tvmaze.com/b.jpg' } }), 'https://static.tvmaze.com/b.jpg');
+  assert.equal(pickTvmazeImage({ image: null }), null);
 
   const cache = { items: {} };
   saveCachedCover(cache, 'dune', 'https://cdn/cover.jpg', 'itunes', 1000);

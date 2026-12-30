@@ -114,10 +114,10 @@
   flex: 1 1 auto;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   height: 50px;
   min-width: 0;
-  padding: 0 12px 0 15px;
+  padding: 0 10px 0 14px;
   border-radius: 999px;
   background: linear-gradient(180deg, #1a2533, #0c131c);
   border: 1px solid var(--card-border);
@@ -142,7 +142,8 @@
   height: 100%;
   border: 0;
   background: none;
-  font-size: 12.5px;
+  font-size: 12px;
+  letter-spacing: -0.005em;
   outline: none;
 }
 
@@ -263,10 +264,10 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 60%;
+  width: 58%;
   z-index: -1;
-  -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0) 0%, #000 28%);
-  mask-image: linear-gradient(to right, rgba(0, 0, 0, 0) 0%, #000 28%);
+  -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0) 0%, #000 26%);
+  mask-image: linear-gradient(to right, rgba(0, 0, 0, 0) 0%, #000 26%);
 }
 
 .hero-art svg {
@@ -290,10 +291,10 @@
 
 .hero-title {
   margin: 0;
-  font-size: 23px;
+  font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  line-height: 1.1;
+  line-height: 1.15;
   color: #f6fafd;
   text-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   white-space: nowrap;
@@ -334,29 +335,30 @@
 .zone-arena {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-height: 88px;
-  padding: 14px 16px;
+  padding: 14px 15px;
   border-radius: 20px;
 }
 
 .orbit-icon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   flex: none;
 }
 
 .orbit-icon svg {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   stroke: none;
 }
 
 .arena-copy {
   flex: 1 1 auto;
   min-width: 0;
+  padding-right: 2px;
 }
 
 .arena-copy .zone-title {
@@ -368,16 +370,16 @@
 
 .arena-copy .zone-sub {
   margin-top: 1px;
-  font-size: 9.5px;
-  letter-spacing: -0.005em;
+  font-size: 9px;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .arena-wave {
-  flex: 0 0 58px;
-  height: 32px;
+  flex: 0 0 52px;
+  height: 30px;
 }
 
 .wave-canvas {
@@ -387,13 +389,13 @@
 }
 
 .zone-arena .arrow-btn {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
 }
 
 .zone-arena .arrow-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 
 /* 5 + 6 · Movies column, clusters card, stepped music module */
@@ -434,7 +436,7 @@
 }
 
 .movies-sub {
-  font-size: 10px;
+  font-size: 9.5px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -444,15 +446,16 @@
 #movies-open {
   width: 100%;
   height: 40px;
-  padding: 0 10px;
+  padding: 0 8px;
   margin-top: 2px;
-  font-size: 13px;
-  gap: 6px;
+  font-size: 12.5px;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 #movies-open svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 
 .pair-right {
@@ -466,17 +469,17 @@
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-columns: 38px minmax(0, 1fr);
   align-items: center;
-  gap: 6px 8px;
+  gap: 5px 7px;
   padding: 12px;
   border-radius: 20px;
-  min-height: 102px;
+  min-height: 98px;
 }
 
 .cluster-graph {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
 }
 
 .cluster-graph svg {
@@ -486,15 +489,15 @@
 }
 
 .cluster-copy .zone-title {
-  font-size: 13px;
+  font-size: 12px;
   letter-spacing: -0.01em;
-  line-height: 1.15;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .zone-clusters .zone-sub {
   margin-top: 1px;
-  font-size: 10px;
+  font-size: 9.5px;
   white-space: nowrap;
 }
 
@@ -518,34 +521,36 @@
   left: 0;
   width: 42%;
   height: 16px;
-  border-radius: 14px 14px 0 0;
+  border-radius: 12px 12px 0 0;
   background: var(--card-a);
-  border: 1px solid var(--card-border);
-  border-bottom: 0;
-  box-shadow: var(--inner-light);
+  border: 0;
+  box-shadow: none;
+  z-index: 0;
 }
 
 .music-card {
-  padding: 10px 11px 12px;
+  position: relative;
+  z-index: 1;
+  padding: 10px 10px 12px;
   border-radius: 20px;
   border-top-left-radius: 0;
 }
 
 .music-wave-top {
   width: 64%;
-  height: 28px;
+  height: 26px;
   margin: 0 auto 6px;
 }
 
 .music-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .album {
-  width: 46px;
-  height: 46px;
+  width: 42px;
+  height: 42px;
   flex: none;
   border-radius: 7px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 12px 22px -14px #000;
@@ -568,12 +573,13 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
 }
 
 .music-line strong {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   color: #e9f1fa;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -581,7 +587,7 @@
 }
 
 .music-time {
-  font-size: 9px;
+  font-size: 8.5px;
   color: var(--muted);
   flex: none;
 }

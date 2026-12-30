@@ -1,14 +1,27 @@
 /*
  * Pure cover-resolution logic: which online query each item asks, how the
  * artwork URL is chosen/upgraded and how answers are cached. No DOM here.
+ *
+ * Provider choice comes from what each keyless service actually answers today:
+ *   songs / podcasts  → iTunes Search (music entity=song, podcast) — keyless, JSONP
+ *   series            → TVMaze (singlesearch) → Wikipedia page image
+ *   films / anime     → Wikipedia page image (pilicense=any returns the poster)
  */
 
 export const COVER_MEDIA_ENTITY = {
   movie: 'movie',
   tvShow: 'tvSeason',
-  music: 'album',
+  music: 'song',
   podcast: 'podcast'
 };
+
+export function providerFor(item) {
+  if (!item) return null;
+  if (item.category === 'song' || item.category === 'podcast') return 'itunes';
+  if (item.category === 'series') return 'tvmaze';
+  if (item.category === 'film' || item.category === 'anime') return 'wikipedia';
+  return null;
+}
 
 export function buildCoverQuery(item) {
   if (!item) return null;
@@ -80,8 +93,10 @@ export function pickArtwork(payload, item) {
 
 export function wikipediaSearchUrl(item) {
   if (!item || !['film', 'series', 'anime'].includes(item.category)) return null;
+  const title = String(item.title || '').trim();
+  if (!title) return null;
   const suffix = item.category === 'series' ? 'TV series' : 'film';
-  const query = [item.title, item.year, suffix].filter(Boolean).join(' ');
+  const query = item.category === 'series' ? `${title} ${suffix}` : [title, item.year, suffix].filter(Boolean).join(' ');
   const params = new URLSearchParams({
     action: 'query',
     generator: 'search',
@@ -90,6 +105,7 @@ export function wikipediaSearchUrl(item) {
     prop: 'pageimages',
     piprop: 'thumbnail',
     pithumbsize: '600',
+    pilicense: 'any',
     format: 'json',
     origin: '*'
   });
@@ -103,6 +119,22 @@ export function pickWikipediaThumbnail(payload) {
     if (page && page.thumbnail && typeof page.thumbnail.source === 'string' && page.thumbnail.source.startsWith('https://')) {
       return page.thumbnail.source;
     }
+  }
+  return null;
+}
+
+export function tvmazeSearchUrl(item) {
+  if (!item || !['series', 'anime'].includes(item.category)) return null;
+  const title = String(item.title || '').trim();
+  if (!title) return null;
+  return `https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(title)}`;
+}
+
+export function pickTvmazeImage(payload) {
+  const image = payload && payload.image;
+  if (!image || typeof image !== 'object') return null;
+  for (const candidate of [image.original, image.medium]) {
+    if (typeof candidate === 'string' && candidate.startsWith('https://')) return candidate;
   }
   return null;
 }

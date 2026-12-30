@@ -76,17 +76,19 @@ motion.json + canvas.json ──► ui/motion ──► settle event ──► o
 Every film, series, anime, song and podcast resolves its own cover from an online service at
 run time — no cover images are bundled in the project:
 
-1. `core/cover-provider.js` (pure, unit-tested) builds one distinct query per item:
-   songs → `media=music&entity=album` with `title + artist`, films/anime → `media=movie`,
-   series → `media=tvShow&entity=tvSeason`, podcasts → `media=podcast`; it also upgrades
-   the returned `artworkUrl100` to `600x600` and ranks results by title/artist match.
-2. `ui/cover-api.js` asks the **iTunes Search API** through JSONP (keyless, no CORS
-   problem), falls back to the **Wikipedia API** (`origin=*`) page image for films, series
-   and anime, then caches the URL for 14 days in `localStorage`
-   (`petros-art.covers.v1`) so repeat visits are offline and instant.
+1. `core/cover-provider.js` (pure, unit-tested) chooses a provider per category and
+   builds one distinct query per item: songs → iTunes `media=music&entity=song` with
+   `title + artist`, podcasts → `media=podcast`, series → TVMaze `singlesearch/shows`,
+   films and anime → Wikipedia search (`prop=pageimages`, `pilicense=any`). It upgrades
+   `artworkUrl100` to `600x600` and ranks iTunes results by title, album and artist match.
+2. `ui/cover-api.js` runs that chain at run time: iTunes through JSONP (keyless, no CORS
+   issue), TVMaze and Wikipedia through plain `fetch` (both send CORS headers), and caches
+   the resolved URL for 14 days in `localStorage` (`petros-art.covers.v1`) so repeat visits
+   are instant and work offline.
 3. The resolved URL is loaded into an `Image` with `referrerpolicy="no-referrer"` and
-   swapped into the `.cover` host only after it decodes; until then (or when both providers
-   fail / are offline) the deterministic SVG fallback from `ui/covers.js` stays visible.
+   swapped into the `.cover` host only after it decodes; until then (or when the provider
+   has no match, the device is offline or the request times out) the deterministic SVG
+   fallback from `ui/covers.js` stays visible.
 
 Because the query is derived from each item's own title/artist, every card and archive row
 gets a different artwork, and the provider chain knows nothing about playback or layout.

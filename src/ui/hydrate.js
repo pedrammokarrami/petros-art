@@ -56,9 +56,10 @@ export function hydrate({ index, clusterModel, player }) {
   if (featured) mountCover(moviesCover, featured, { ratio: 'poster' });
 
   const trending = index.items
-    .filter((item) => ['film', 'anime'].includes(item.category) && item.id !== 'meridian-of-dust')
-    .slice(0, 2)
-    .map((item) => item.title);
+    .filter((item) => ['film', 'anime', 'series'].includes(item.category) && item.id !== 'meridian-of-dust')
+    .map((item) => item.title)
+    .sort((a, b) => a.length - b.length)
+    .slice(0, 2);
   if (trending.length) setText('#movies-featured-sub', `Trending: ${trending.join(' / ')}`);
 
   const podcast = byId.get('glass-station-nine') || index.items.find((item) => item.category === 'podcast') || null;

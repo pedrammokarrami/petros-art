@@ -291,24 +291,25 @@ svg.ico-fill rect {
   flex: none;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.96) 0%, rgba(190, 240, 255, 0.85) 9%, rgba(96, 206, 240, 0.86) 26%, rgba(32, 128, 168, 0.92) 52%, rgba(10, 44, 64, 0.96) 78%, #04121c 100%);
+    radial-gradient(circle at 36% 24%, rgba(235, 250, 255, 0.95) 0%, rgba(168, 230, 250, 0.9) 12%, rgba(86, 196, 234, 0.88) 30%, rgba(30, 118, 158, 0.92) 56%, rgba(9, 40, 60, 0.96) 80%, #03101a 100%);
   box-shadow:
-    0 0 32px rgba(70, 190, 230, 0.42),
-    inset -10px -12px 22px rgba(3, 16, 26, 0.85),
-    inset 8px 10px 20px rgba(210, 245, 255, 0.3);
+    0 0 34px rgba(72, 190, 230, 0.45),
+    inset -10px -12px 24px rgba(3, 16, 26, 0.85),
+    inset 8px 10px 22px rgba(210, 245, 255, 0.32);
 }
 
 .brand-orb::before,
 .glass-orb::before {
   content: "";
   position: absolute;
-  left: 14%;
-  top: 8%;
-  width: 56%;
-  height: 38%;
+  left: 15%;
+  top: 9%;
+  width: 54%;
+  height: 35%;
   border-radius: 50%;
-  border-top: 2px solid rgba(255, 255, 255, 0.78);
-  transform: rotate(-24deg);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.55);
+  filter: blur(1.2px);
+  transform: rotate(-26deg);
   pointer-events: none;
 }
 

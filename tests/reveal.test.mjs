@@ -26,7 +26,7 @@ test('the reveal timeline keeps the designed stagger windows', () => {
     clusters: [560, 400],
     music: [600, 380],
     downloads: [680, 420],
-    explore: [720, 400]
+    portal: [720, 400]
   };
   for (const [id, [delay, duration]] of Object.entries(expected)) {
     const spec = timeline.entrance[id];
@@ -41,12 +41,12 @@ test('the reveal timeline keeps the designed stagger windows', () => {
 });
 
 test('every beat drives a card that exists in the new PETROS -ART frontend', () => {
-  const ids = ['ambience', 'header', 'search', 'hero', 'arena', 'movies', 'clusters', 'music', 'downloads', 'explore'];
+  const ids = ['ambience', 'header', 'search', 'hero', 'arena', 'movies', 'clusters', 'music', 'downloads', 'portal'];
   const sources = `${appSource}\n${cardsSource}`;
   for (const id of ids) {
     assert.ok(sources.includes(`data-card="${id}"`), `no element with data-card="${id}" in the app`);
   }
-  for (const move of ['header', 'hero', 'arena', 'movies', 'clusters', 'music', 'downloads', 'explore']) {
+  for (const move of ['header', 'hero', 'arena', 'movies', 'clusters', 'music', 'downloads', 'portal']) {
     assert.ok(revealSource.includes(`'[data-card="${move}"]'`), `reveal plan has no selector for ${move}`);
   }
   assert.ok(revealSource.includes("'[data-card=\"search\"] > div'"));
@@ -101,5 +101,9 @@ test('the AI world keeps the Aigameria core and is wired to the Petros AI API', 
   assert.ok(voice.includes("type: 'input_audio'"));
   const app = await read('src/App.tsx');
   assert.ok(app.includes('href="./ai/"'), 'the canvas has no entry button for the AI world');
-  assert.ok(app.includes('Enter Petros AI'));
+  assert.ok(!app.includes('Explore All Media'), 'the Explore All Media capsule is gone from the bottom of the canvas');
+  assert.ok(app.includes('./src/assets/images/nav-wing.svg'), 'the bottom nav is missing the Aigameria wing');
+  assert.ok(app.includes('./src/assets/images/nav-center.svg'), 'the bottom nav is missing the Aigameria centre key');
+  const css = await read('src/index.css');
+  assert.ok(css.includes('.petros-bottom-nav') && css.includes('petrosCenterPulse'));
 });

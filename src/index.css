@@ -201,6 +201,45 @@
     0 10px 22px -6px rgba(0, 0, 0, 0.85);
 }
 
+/* Aigameria bottom nav, scaled to the canvas: dark chrome wing with the glowing AI portal */
+.petros-bottom-nav {
+  position: relative;
+  width: 100cqw;
+  height: 27.78cqw;
+  pointer-events: none;
+}
+
+.petros-nav-wing {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100cqw;
+  height: 15.28cqw;
+}
+
+.petros-nav-center {
+  position: absolute;
+  left: 36.11cqw;
+  bottom: 1.11cqw;
+  width: 27.78cqw;
+  height: 27.78cqw;
+  display: block;
+  border-radius: 50%;
+  pointer-events: auto;
+  animation: petrosCenterPulse 2s ease-in-out infinite;
+}
+
+.petros-nav-center img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes petrosCenterPulse {
+  0%, 100% { filter: brightness(1) drop-shadow(0 0 3px rgba(0, 212, 255, 0.4)); }
+  50% { filter: brightness(1.16) drop-shadow(0 0 10px rgba(0, 212, 255, 0.8)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .smoked-capsule,
   .smoked-capsule-amber,
@@ -208,6 +247,10 @@
   .smoked-circle {
     transition: none !important;
     transform: none !important;
+  }
+
+  .petros-nav-center {
+    animation: none !important;
   }
 }
 

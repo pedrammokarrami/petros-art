@@ -30,7 +30,7 @@ const MOVES: Record<string, MoveSpec> = {
   clusters: { selector: '[data-card="clusters"]', from: 'translateY(18px)', to: 'translateY(0)', opacity: 0 },
   music: { selector: '[data-card="music"]', from: 'translateY(18px)', to: 'translateY(0)', opacity: 0 },
   downloads: { selector: '[data-card="downloads"]', from: 'translateY(22px)', to: 'translateY(0)', opacity: 0 },
-  explore: { selector: '[data-card="explore"]', from: 'translateY(14px)', to: 'translateY(0)', opacity: 0 }
+  portal: { selector: '[data-card="portal"]', from: 'translateY(40px)', to: 'translateY(0)', opacity: 0 }
 };
 
 type TimelineShape = {

@@ -370,46 +370,33 @@ export default function App() {
             onTogglePauseDownload={handleToggleBannerDownload}
           />
 
-          {/* 7. CENTERED BOTTOM CAPSULE: Explore All Media → (NO bottom tab bar) */}
-          <div data-card="explore" className="pt-[0.6cqw] pb-[1cqw] flex justify-center">
-            <button
-              type="button"
-              onClick={() => setSheetMode('all')}
-              className="smoked-capsule-cyan rounded-full inline-flex items-center font-semibold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72c4d4]"
-              style={{
-                padding: '2.3cqw 5.5cqw',
-                gap: '1.8cqw',
-                fontSize: '3.15cqw',
-              }}
-            >
-              <span>Explore All Media</span>
-              <ArrowRight
-                className="text-white/95 shrink-0"
-                style={{ width: '3.6cqw', height: '3.6cqw' }}
-              />
-            </button>
-          </div>
-
-          {/* 8. ENTER PETROS AI WORLD (ported from Aigameria): the AI core with Ask + Media Coach */}
-          <div className="pb-[1cqw] flex justify-center">
+          {/* 7. PETROS AI PORTAL — Aigameria's bottom nav: dark chrome wing + pulsing centre key */}
+          <nav
+            data-card="portal"
+            aria-label="Enter the Petros AI world"
+            className="petros-bottom-nav"
+          >
+            <img
+              className="petros-nav-wing"
+              src="./src/assets/images/nav-wing.svg"
+              width={360}
+              height={55}
+              alt=""
+              aria-hidden="true"
+            />
             <a
+              className="petros-nav-center"
               href="./ai/"
               aria-label="Enter the Petros AI world"
-              className="smoked-capsule-amber rounded-full inline-flex items-center font-semibold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebae67]"
-              style={{
-                padding: '2.4cqw 5.2cqw',
-                gap: '2.2cqw',
-                fontSize: '3.2cqw',
-              }}
             >
-              <IridescentGlassOrb size={18} className="!w-[5cqw] !h-[5cqw]" />
-              <span>Enter Petros AI</span>
-              <ArrowRight
-                className="text-[#f5d09c] shrink-0"
-                style={{ width: '3.4cqw', height: '3.4cqw' }}
+              <img
+                src="./src/assets/images/nav-center.svg"
+                width={100}
+                height={100}
+                alt=""
               />
             </a>
-          </div>
+          </nav>
         </main>
       )}
 

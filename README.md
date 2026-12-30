@@ -5,13 +5,14 @@ Smoked-glass single-page media canvas. The frontend is taken from
 container-query scaled) and keeps every card shape and proportion of the reference: orb header with
 unequal bell and HU badge, capsule search with its round arrow, the *Meridian of Dust* hero, the
 *Arena / Live Stream* strip, the asymmetric Movies & Anime + Search & AI Clusters + sculpted audio deck
-pair, the Podcasts & Downloads card with its glass orb, and the *Explore All Media* capsule — plus the
-context sheet and immersive player it ships with.
+pair, and the Podcasts & Downloads card with its glass orb — plus the
+context sheet and immersive player it ships with. At the bottom sits Aigameria's bottom nav
+(`nav-wing.svg` + `nav-center.svg`) as the portal to the PETROS -ART AI world in `public/ai/`.
 
 On top of that frontend, the staggered spatial entrance is preserved and applied to the new UI:
 
 - `src/motion/timeline.json` — the exact windows (0–350 ms ambient, 120–480 header, 220–560 search,
-  300–760 hero, 420–820 arena, 520–980 cards, 680–1120 downloads and explore, settle 1180 ms).
+  300–760 hero, 420–820 arena, 520–980 cards, 680–1120 downloads and the AI portal, settle 1180 ms).
 - `src/motion/reveal.ts` — plays one Web Animation per card (`[data-card]` beats) when the canvas
   mounts and again on every return from the immersive player, cancels every animation at settle
   (on-demand rendering), swaps to a 160 ms fade under `prefers-reduced-motion`, and supports

@@ -25,6 +25,9 @@ A three.js core with two modes, both exclusive to the PETROS -ART business:
   two worlds: cinema (film, reel, clapperboard, cinema, screen, movie camera, subtitles, 3D glasses)
   and music (music, vinyl, headphones, microphone, sound, speaker, DJ, play). No third-party game or
   brand logo appears anywhere.
+- The page loads its modules with a `?v=<n>` query (`ai/index.html` → `src/main.js` → `logo-cycle.js`
+  → `logo-art.js`, and the two stylesheets). Bump the number in those four places whenever one of
+  those files changes, so a phone that cached the old copy picks up the new one.
 
 On top of that frontend, the staggered spatial entrance is preserved and applied to the new UI:
 

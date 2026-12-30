@@ -98,6 +98,12 @@ test('the AI world keeps the Aigameria core and is wired to the Petros AI API', 
   assert.ok(main.includes('kind: lens.kind'));
   const voice = await read('public/ai/src/chat/voice.js');
   assert.ok(voice.includes("type: 'input_audio'"));
+  assert.ok(html.includes('./src/main.js?v='), 'the AI page entry module is not cache-busted');
+  assert.ok(
+    (await read('public/ai/src/main.js')).includes("'./ai/logo-cycle.js?v="),
+    'the marks module is not cache-busted',
+  );
+  assert.ok((await read('public/ai/src/ai/logo-cycle.js')).includes("'./logo-art.js?v="));
   const app = await read('src/App.tsx');
   assert.ok(app.includes('href="./ai/"'), 'the canvas has no entry button for the AI world');
   assert.ok(!app.includes('Explore All Media'), 'the Explore All Media capsule is gone from the bottom of the canvas');

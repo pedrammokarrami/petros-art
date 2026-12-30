@@ -6,7 +6,7 @@ import {
   drawLogo,
   fillTargets,
   disposeLogoArt,
-} from './logo-art.js';
+} from './logo-art.js?v=2';
 
 // How long a mark is held, and how long the core rests between marks.
 const HOLD_SECONDS = 3.2;

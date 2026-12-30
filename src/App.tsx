@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { ArrowRight, Bell, Search } from 'lucide-react';
 import { INITIAL_DOWNLOADS, MEDIA_ITEMS } from './data/sampleMedia';
 import { DownloadItem, MediaItem } from './types/media';
@@ -107,7 +107,8 @@ export default function App() {
   }, [screeningItem, sheetMode]);
 
   // Staggered spatial entrance: every card reveals on each visit to the canvas.
-  useEffect(() => {
+  // useLayoutEffect starts the beats before the first paint, so nothing flashes.
+  useLayoutEffect(() => {
     if (screeningItem) return;
     void runReveal();
   }, [screeningItem]);

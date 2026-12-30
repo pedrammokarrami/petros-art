@@ -1,23 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookAudio, Film, Headphones, Loader2, Music2, Radio, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import { FREE_SOURCES } from '../data/fmhySources';
-import {
-  instantSuggestions,
-  readTaste,
-  searchWorks,
-  WorkItem,
-} from '../utils/petrosAiSearch';
-import { toFa } from '../utils/fa';
+import { instantSuggestions, readTaste, searchWorks, WorkItem } from '../utils/petrosAiSearch';
 
 type Scope = 'all' | 'video' | 'audio';
 
 function iconFor(work: WorkItem) {
   if (work.kind === 'video') {
-    if (work.typeLabel === 'سریال') return Tv;
+    if (work.typeLabel === 'Series') return Tv;
     return Film;
   }
-  if (work.typeLabel === 'پادکست') return Radio;
-  if (work.typeLabel === 'کتاب صوتی') return BookAudio;
+  if (work.typeLabel === 'Podcast') return Radio;
+  if (work.typeLabel === 'Audiobook') return BookAudio;
   return Headphones;
 }
 
@@ -51,8 +45,8 @@ export function AiSearchPanel({
       setLoading(false);
       return;
     }
-    // The search links and the library answer at once; the AI's picks replace
-    // them the moment they arrive, so the panel is never left empty.
+    // The search links answer at once; the AI's picks replace them the moment
+    // they arrive, so the panel is never left empty.
     const quick = instantSuggestions(said);
     setVideo(quick.video);
     setAudio(quick.audio);
@@ -65,18 +59,10 @@ export function AiSearchPanel({
     abort.current = controller;
     const result = await searchWorks(said, controller?.signal);
     if (mine !== runId.current) return;
-    // A kind the AI left empty keeps the instant search links, so both lists
-    // always hold something to open.
-    if (result.video.length) {
-      setVideo(result.video);
-    } else {
-      setVideo(quick.video);
-    }
-    if (result.audio.length) {
-      setAudio(result.audio);
-    } else {
-      setAudio(quick.audio);
-    }
+    if (result.video.length) setVideo(result.video);
+    else setVideo(quick.video);
+    if (result.audio.length) setAudio(result.audio);
+    else setAudio(quick.audio);
     setOffline(!result.video.length && !result.audio.length);
     setLoading(false);
   };
@@ -125,7 +111,7 @@ export function AiSearchPanel({
         >
           <Icon className="w-6 h-6 text-white/85" />
         </span>
-        <span className="min-w-0 flex-1 text-right">
+        <span className="min-w-0 flex-1 text-left">
           <span className="flex items-center gap-1.5">
             <span className="text-[15px] font-semibold text-white truncate" dir="auto">
               {work.title}
@@ -133,25 +119,28 @@ export function AiSearchPanel({
             {work.best ? (
               <span className="ar-best">
                 <Star className="w-2.5 h-2.5 fill-current" />
-                بهترین انتخاب
+                Best pick
               </span>
             ) : null}
           </span>
-          <span className="block text-[11.5px] text-[#9aa4b2] truncate">
+          <span className="block text-[11.5px] text-[#9aa4b2] truncate" dir="auto">
             {work.typeLabel}
-            {work.year ? ` · ${toFa(work.year)}` : ''}
+            {work.year ? ` · ${work.year}` : ''}
             {work.genre ? ` · ${work.genre}` : ''}
           </span>
           {work.reason ? (
-            <span className="block text-[11.5px] text-[#c9b18a] mt-1 line-clamp-2">{work.reason}</span>
+            <span className="block text-[11.5px] text-[#c9b18a] mt-1 line-clamp-2" dir="auto">
+              {work.reason}
+            </span>
           ) : null}
           <span className="mt-1.5 inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[#8fd0e0]">
             <Sparkles className="w-3 h-3" />
-            {work.sourceLabel} · {work.accessLabel}
+            {work.sourceName}
+            {work.accessName ? ` · ${work.accessName}` : ''}
           </span>
         </span>
         <span className="ar-chevron" aria-hidden="true">
-          ‹
+          ›
         </span>
       </button>
     );
@@ -159,20 +148,19 @@ export function AiSearchPanel({
 
   return (
     <div
-      dir="rtl"
       role="dialog"
       aria-modal="true"
-      aria-label="جستجوی هوشمند PETROS -ART"
-      className="ar-panel fa-font fixed inset-0 z-[70] overflow-y-auto"
+      aria-label="PETROS -ART smart search"
+      className="ar-panel fixed inset-0 z-[70] overflow-y-auto"
     >
       <div className="mx-auto w-full max-w-[540px] px-4 pb-24 flex flex-col gap-3">
         <div className="ar-head">
           <header className="flex items-center justify-between gap-3 pt-4">
             <div className="min-w-0">
               <p className="text-[10.5px] tracking-[0.14em] text-[#ebae67]">PETROS -ART</p>
-              <h1 className="text-[18px] font-bold text-white leading-tight">جستجوی هوشمند آثار</h1>
+              <h1 className="text-[18px] font-bold text-white leading-tight">Smart search</h1>
             </div>
-            <button type="button" onClick={onClose} aria-label="بستن جستجو" className="ar-close">
+            <button type="button" onClick={onClose} aria-label="Close search" className="ar-close">
               <X className="w-4 h-4" />
             </button>
           </header>
@@ -189,16 +177,16 @@ export function AiSearchPanel({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="نام فیلم، سریال، آهنگ، پادکست یا حال‌وهوایی که می‌خواهی…"
+              placeholder="Film, series, song, podcast or a mood…"
               className="ar-input w-full bg-transparent text-[16px] text-white placeholder:text-[#7c8695] focus:outline-none"
-              aria-label="جستجوی اثر"
+              aria-label="Search a work"
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
               spellCheck={false}
               enterKeyHint="search"
             />
-            <button type="submit" className="ar-go" aria-label="جستجو">
+            <button type="submit" className="ar-go" aria-label="Search">
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             </button>
           </form>
@@ -207,9 +195,9 @@ export function AiSearchPanel({
         <div className="flex flex-wrap gap-2">
           {(
             [
-              { id: 'all', label: 'همه' },
-              { id: 'video', label: 'تصویری' },
-              { id: 'audio', label: 'صوتی' },
+              { id: 'all', label: 'All' },
+              { id: 'video', label: 'Video' },
+              { id: 'audio', label: 'Audio' },
             ] as const
           ).map((chip) => (
             <button
@@ -227,21 +215,20 @@ export function AiSearchPanel({
         </div>
 
         <p className="text-[11px] leading-5 text-[#8e99a8]">
-          پیشنهادها را هوش مصنوعی Petros بر پایهٔ سلیقهٔ شما انتخاب می‌کند و هر اثر از سایت‌های رایگان فهرست{' '}
-          <span dir="ltr" className="text-[#a9b6c5]">fmhy.net</span> قابل پخش یا دانلود است (
-          {toFa(FREE_SOURCES.length)} منبع).
+          Picks are chosen by Petros AI from your taste, with no filter beyond being free to play or download on the{' '}
+          <span className="text-[#a9b6c5]">fmhy.net</span> sources ({FREE_SOURCES.length} sites).
         </p>
 
         {loading ? (
           <div className="ar-note flex items-center gap-2">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            <span>در حال یافتن بهترین پیشنهاد تصویری و صوتی… (نتیجه‌های زیر آماده است)</span>
+            <span>Finding the best video and audio picks… (the links below are ready)</span>
           </div>
         ) : null}
 
         {!loading && offline && total > 0 ? (
           <div className="ar-note">
-            این نتیجه‌ها پیوند جست‌وجوی مستقیم روی منبع‌های رایگان است؛ هوش مصنوعی در دسترس نبود.
+            These are direct search links on the free sources; the AI did not answer this time.
           </div>
         ) : null}
 
@@ -249,8 +236,8 @@ export function AiSearchPanel({
           <div className="ar-state">
             <span>
               {asked
-                ? 'برای این درخواست چیزی پیدا نشد؛ نام یا سبک دیگری را امتحان کن.'
-                : 'چیزی بنویس تا آثار تصویری و صوتی مرتبط را پیشنهاد بدهم.'}
+                ? 'Nothing found for that; try another title or style.'
+                : 'Type something and I will suggest the works that fit.'}
             </span>
           </div>
         ) : null}
@@ -260,8 +247,8 @@ export function AiSearchPanel({
             <section className="flex flex-col gap-2.5">
               <h2 className="ar-section">
                 <Tv className="w-4 h-4" />
-                تصویری · فیلم، سریال، انیمه، مستند
-                <span className="ar-count">{toFa(video.length)}</span>
+                Video · film, series, anime, documentary
+                <span className="ar-count">{video.length}</span>
               </h2>
               {video.map(renderCard)}
             </section>
@@ -271,8 +258,8 @@ export function AiSearchPanel({
             <section className="flex flex-col gap-2.5">
               <h2 className="ar-section">
                 <Headphones className="w-4 h-4" />
-                صوتی · موسیقی، پادکست، کتاب صوتی، DJ
-                <span className="ar-count">{toFa(audio.length)}</span>
+                Audio · music, podcast, audiobook, DJ
+                <span className="ar-count">{audio.length}</span>
               </h2>
               {audio.map(renderCard)}
             </section>
@@ -280,9 +267,10 @@ export function AiSearchPanel({
         </div>
 
         {taste.kinds.length > 0 || taste.searches.length > 0 ? (
-          <p className="text-[11px] text-[#7f8a99] border-t border-white/[0.08] pt-3">
-            سلیقهٔ شما:{' '}
-            {[...taste.kinds, ...taste.searches.slice(0, 2)].slice(0, 6).map((one) => `«${one}»`).join(' · ')}
+          <p className="text-[11px] text-[#7f8a99] border-t border-white/[0.08] pt-3" dir="auto">
+            Your taste: {taste.kinds.slice(0, 4).join(' · ')}
+            {taste.kinds.length && taste.searches.length ? ' · ' : ''}
+            {taste.searches.slice(0, 3).join(' · ')}
           </p>
         ) : null}
       </div>

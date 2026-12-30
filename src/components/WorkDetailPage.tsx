@@ -19,7 +19,7 @@ const WAVE_COUNT = 44;
 
 function iconFor(work: WorkItem) {
   if (work.kind === 'audio') return Headphones;
-  return work.typeLabel === 'سریال' ? Tv : Film;
+  return work.typeLabel === 'Series' ? Tv : Film;
 }
 
 function Waveform({ hue, playing }: { hue: number; playing: boolean }) {

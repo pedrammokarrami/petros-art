@@ -16,7 +16,7 @@ const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const TIMEOUT_MS = 20000;
 const TASTE_KEY = 'petros-art.taste';
-const MAX_PER_KIND = 4;
+const MAX_PER_KIND = 8;
 
 export interface WorkFact {
   label: string;
@@ -37,7 +37,9 @@ export interface WorkItem {
   reason: string;
   sourceId: string;
   sourceLabel: string;
+  sourceName: string;
   accessLabel: string;
+  accessName: string;
   sourceUrl: string;
   badges: string[];
   hue: number;
@@ -59,25 +61,31 @@ export interface Taste {
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  film: 'فیلم',
-  movie: 'فیلم',
-  cinema: 'فیلم',
-  series: 'سریال',
-  tv: 'سریال',
-  show: 'سریال',
-  anime: 'انیمه',
-  documentary: 'مستند',
-  doc: 'مستند',
-  music: 'موسیقی',
-  album: 'آلبوم',
-  track: 'آهنگ',
-  song: 'آهنگ',
-  soundtrack: 'موسیقی متن',
-  podcast: 'پادکست',
-  audiobook: 'کتاب صوتی',
-  book: 'کتاب صوتی',
-  dj: 'ست دی‌جی',
-  'dj set': 'ست دی‌جی',
+  film: 'Film',
+  movie: 'Film',
+  cinema: 'Film',
+  series: 'Series',
+  tv: 'Series',
+  show: 'Series',
+  anime: 'Anime',
+  documentary: 'Documentary',
+  doc: 'Documentary',
+  music: 'Music',
+  album: 'Album',
+  track: 'Track',
+  song: 'Track',
+  soundtrack: 'Soundtrack',
+  podcast: 'Podcast',
+  audiobook: 'Audiobook',
+  book: 'Audiobook',
+  dj: 'DJ set',
+  'dj set': 'DJ set',
+};
+
+const ACCESS_NAMES: Record<string, string> = {
+  stream: 'Stream',
+  download: 'Download',
+  'stream & download': 'Stream & download',
 };
 
 const AUDIO_TYPES = new Set([
@@ -95,7 +103,7 @@ function hashOf(value: string): number {
 function typeLabelOf(rawType: string, kind: WorkKind): string {
   const key = String(rawType || '').trim().toLowerCase();
   if (TYPE_LABELS[key]) return TYPE_LABELS[key];
-  return kind === 'video' ? 'اثر تصویری' : 'اثر صوتی';
+  return kind === 'video' ? 'Video work' : 'Audio work';
 }
 
 function kindOf(rawKind: string, rawType: string): WorkKind {
@@ -197,7 +205,9 @@ function buildWork(raw: Record<string, unknown>, fallbackKind: WorkKind, index: 
     reason,
     sourceId: source.id,
     sourceLabel: source.label,
+    sourceName: source.name,
     accessLabel: source.accessLabel,
+    accessName: ACCESS_NAMES[source.access] || source.access,
     sourceUrl: source.searchUrl(query),
     badges: badgesFor(kind, source.accessLabel),
     hue: hashOf(title) % 360,
@@ -208,36 +218,38 @@ function buildWork(raw: Record<string, unknown>, fallbackKind: WorkKind, index: 
 function systemPrompt(): string {
   const sites = FREE_SOURCES.map((one) => `${one.name}=${one.id} (${one.access})`).join('; ');
   return [
-    'You are the search engine of PETROS -ART, a Persian cultural media encyclopedia.',
-    'Answer FAST and SHORT. Split the answer in two lists: video (film, series, anime, documentary) and audio (music, podcast, audiobook, DJ set).',
-    `Only real works playable or downloadable free on one of these FMHY sites: ${sites}.`,
-    'The subject of the request decides every pick: every work you name must be about that subject. The taste line only tunes the picks, it never changes the subject.',
-    'Put the single best pick first.',
-    'Reply with ONLY a JSON object: {"video":[item,...],"audio":[item,...]} — at most 2 items per list, at most 4 items in all, the best pick first.',
-    'Both lists are required and never empty: at least one video item and at least one audio item (for a music subject the video list can hold a concert film or a documentary about it; for a film subject the audio list can hold its soundtrack or score).',
-    'item = {"title": string, "type": "film|series|anime|documentary|music|album|track|podcast|audiobook|dj", "year": number, "genre": string, "rating": number, "duration": string, "source": id, "reason": string, "synopsis": string}.',
-    'reason: one short Persian sentence (max 12 words). synopsis: one short Persian sentence (max 20 words). Omit rating and synopsis when unsure. No links, no markdown, nothing outside the JSON.',
+    'You are the search engine of PETROS -ART, a cultural media encyclopedia.',
+    `The subject of the request decides every pick: bring the best matches, with no filter and no limit other than being a real work that can be played or downloaded free on one of these FMHY sites: ${sites}.`,
+    'Split the answer into two lists: video (film, series, anime, documentary) and audio (music, podcast, audiobook, DJ set).',
+    'Both lists are required: 4 to 6 items in each, the single best pick first (a music subject may put a concert film or a documentary in video; a film subject its soundtrack or score in audio).',
+    'The taste line only orders the picks, it never changes the subject.',
+    'Reply with ONLY a JSON object: {"video":[item,...],"audio":[item,...]}.',
+    'item = {"title": string, "type": "film|series|anime|documentary|music|album|track|podcast|audiobook|dj", "year": number, "genre": string, "rating": number, "duration": string, "source": one id from the list above, "reason": string, "synopsis": string}.',
+    'Write "reason" (max 16 words) and "synopsis" (max 24 words) in English, one short sentence each; "genre" may be English too. Titles keep their original name. Omit rating, year, duration or synopsis you do not know. No links, no markdown, nothing outside the JSON.',
   ].join(' ');
 }
 
 function workFromQuery(query: string, kind: WorkKind, sourceId: string): WorkItem {
   const source = sourceOrDefault(sourceId, kind);
-  const typeLabel = kind === 'video' ? 'جست‌وجوی تصویری' : 'جست‌وجوی صوتی';
+  const typeLabel = kind === 'video' ? 'Video search' : 'Audio search';
+  const accessName = ACCESS_NAMES[source.access] || source.access;
   return {
     id: `find-${kind}-${source.id}-${hashOf(query)}`,
     kind,
     typeLabel,
     title: query,
-    subtitle: `جست‌وجو در ${source.label}`,
+    subtitle: `Search on ${source.name}`,
     year: null,
-    genre: kind === 'video' ? 'فیلم و سریال' : 'موسیقی و پادکست',
+    genre: kind === 'video' ? 'Film & series' : 'Music & podcast',
     rating: null,
     durationLabel: kind === 'video' ? '۱:۵۲:۰۰' : '۰۴:۳۵',
     synopsis: '',
-    reason: `این عنوان را مستقیم در ${source.label} جست‌وجو کن؛ رایگان و ${source.accessLabel}.`,
+    reason: `Look this title up directly on ${source.name}; free to ${accessName.toLowerCase()}.`,
     sourceId: source.id,
     sourceLabel: source.label,
+    sourceName: source.name,
     accessLabel: source.accessLabel,
+    accessName,
     sourceUrl: source.searchUrl(query),
     badges: badgesFor(kind, source.accessLabel),
     hue: hashOf(`${query}${source.id}`) % 360,
@@ -290,8 +302,8 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODEL,
-        temperature: 0.4,
-        max_tokens: 550,
+        temperature: 0.35,
+        max_tokens: 1200,
         stream: false,
         messages: [
           { role: 'system', content: systemPrompt() },
@@ -383,16 +395,16 @@ function localSuggestions(query: string): { video: WorkItem[]; audio: WorkItem[]
       kind,
       typeLabel:
         item.category === 'movie'
-          ? 'فیلم'
+          ? 'Film'
           : item.category === 'tv'
-            ? 'سریال'
+            ? 'Series'
             : item.category === 'anime'
-              ? 'انیمه'
+              ? 'Anime'
               : item.category === 'music'
-                ? 'موسیقی'
+                ? 'Music'
                 : item.category === 'podcast'
-                  ? 'پادکست'
-                  : 'اثر',
+                  ? 'Podcast'
+                  : 'Work',
       title: item.title,
       subtitle: item.subtitle,
       year: item.year,
@@ -400,10 +412,12 @@ function localSuggestions(query: string): { video: WorkItem[]; audio: WorkItem[]
       rating: null,
       durationLabel: toFa(item.resolutionOrBitrate || ''),
       synopsis: item.description,
-      reason: 'از کتابخانه PETROS -ART؛ چون سرویس هوش مصنوعی در دسترس نبود.',
+      reason: 'From the PETROS -ART library (the AI did not answer this time).',
       sourceId: source.id,
       sourceLabel: source.label,
+      sourceName: source.name,
       accessLabel: source.accessLabel,
+      accessName: ACCESS_NAMES[source.access] || source.access,
       sourceUrl: source.searchUrl(`${item.title} ${item.year}`),
       badges: badgesFor(kind, source.accessLabel),
       hue: hashOf(item.title) % 360,

@@ -44,9 +44,11 @@ test('the search splits video and audio and every suggestion names a free FMHY s
   assert.ok(search.includes('petros-art.taste'));
   assert.ok(search.includes('video') && search.includes('audio'));
   const panel = await read('src/components/AiSearchPanel.tsx');
-  assert.ok(panel.includes('تصویری'), 'the video section is missing');
-  assert.ok(panel.includes('صوتی'), 'the audio section is missing');
+  assert.ok(panel.includes('Video · film'), 'the video section is missing');
+  assert.ok(panel.includes('Audio · music'), 'the audio section is missing');
   assert.ok(panel.includes('fmhy.net'));
+  assert.ok(panel.includes('Smart search'));
+  assert.ok(!panel.includes('dir="rtl"'), 'the search page is still written right to left');
   const page = await read('src/components/WorkDetailPage.tsx');
   for (const text of ['جزئیات اثر', 'شناسنامه اثر', 'پیشنهادهای مشابه', 'Hi-Res Audio', 'IMDb']) {
     assert.ok(page.includes(text), `the work page is missing «${text}»`);
@@ -74,9 +76,12 @@ test('the app behaves like a native shell: no zoom on typing, an instant answer,
   assert.ok(search.includes('TIMEOUT_MS = 20000'), 'the search still waits too long');
   assert.ok(search.includes('"video":[item'), 'the prompt is not the short one');
   const panel = await read('src/components/AiSearchPanel.tsx');
-  assert.ok(panel.includes('بهترین انتخاب'), 'the best pick is not marked');
+  assert.ok(panel.includes('Best pick'), 'the best pick is not marked');
   assert.ok(panel.includes('instantSuggestions'));
   assert.ok(panel.includes('enterKeyHint="search"'));
+  const sources = await read('src/data/fmhySources.ts');
+  assert.ok((sources.match(/id: '/g) || []).length >= 16, 'the FMHY source list is too small');
+  assert.ok(search.includes('4 to 6 items in each'), 'the search still caps the answer');
 });
 
 test('the reveal timeline keeps the designed stagger windows', () => {

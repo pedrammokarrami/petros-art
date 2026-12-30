@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,6 +14,19 @@ const timeline = JSON.parse(await read('src/motion/timeline.json'));
 const revealSource = await read('src/motion/reveal.ts');
 const appSource = await read('src/App.tsx');
 const cardsSource = await read('src/components/PetrosSculptedCards.tsx');
+
+test('every AI world module parses, so one bad quote cannot blank the page', async () => {
+  const entries = await readdir(path.join(root, 'public/ai/src'), { recursive: true });
+  const modules = entries.filter((name) => name.endsWith('.js')).map((name) => path.join('public/ai/src', name));
+  assert.ok(modules.length > 10, 'the AI world modules were not found');
+  for (const file of modules) {
+    try {
+      execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
+    } catch (error) {
+      assert.fail(`${file} does not parse: ${String(error.stderr || error.message).trim()}`);
+    }
+  }
+});
 
 test('the reveal timeline keeps the designed stagger windows', () => {
   const expected = {

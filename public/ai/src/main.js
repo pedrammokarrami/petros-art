@@ -7,11 +7,11 @@ import { PerformanceManager } from './ai/performance.js';
 import { ChatClient } from './chat/aigameria-adapter.js';
 // The ?v= query on a module keeps a phone from running the copy it cached
 // before a deploy: bump it here whenever a module below it changes.
-import { connectBackend, backendBase } from './chat/aigameria-backend.js?v=2';
+import { connectBackend, backendBase } from './chat/aigameria-backend.js?v=3';
 import { transcribeVoice } from './chat/voice.js';
 import { speakPlan } from './chat/speech.js';
 import { MediaHud } from './ui/media-hud.js';
-import { LogoCycle } from './ai/logo-cycle.js?v=2';
+import { LogoCycle } from './ai/logo-cycle.js?v=3';
 
 THREE.ColorManagement.enabled = false;
 

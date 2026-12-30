@@ -5,6 +5,6 @@
   "type": "module",
   "description": "PETROS -ART — a single-page glass media canvas and smart library archive",
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test tests/core.test.mjs"
   }
 }

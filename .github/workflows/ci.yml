@@ -39,4 +39,4 @@ jobs:
           done
 
       - name: Core logic tests
-        run: node --test tests/
+        run: node --test tests/core.test.mjs

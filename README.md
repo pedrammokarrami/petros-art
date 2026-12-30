@@ -45,7 +45,7 @@ canvas with a boot notice instead of the hydrated cards.
 
 ```bash
 node --check src/main.js
-node --test tests/
+node --test tests/core.test.mjs
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same checks on every push: syntax check of every

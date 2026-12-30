@@ -60,6 +60,25 @@ test('the search splits video and audio and every suggestion names a free FMHY s
   assert.ok(html.includes('family=Vazirmatn'));
 });
 
+test('the app behaves like a native shell: no zoom on typing, an instant answer, screen-sized panels', async () => {
+  const html = await read('index.html');
+  assert.ok(html.includes('maximum-scale=1'), 'the viewport still lets a phone zoom');
+  assert.ok(html.includes('viewport-fit=cover'));
+  const css = await read('src/index.css');
+  assert.ok(css.includes('font-size: 16px'), 'fields are under 16px, so iOS zooms on focus');
+  assert.ok(css.includes('overflow: hidden'), 'the page itself still rubber-bands');
+  assert.ok(css.includes('100dvh'), 'the panels are not sized to the visible screen');
+  assert.ok(css.includes('.ar-head'), 'the search header is not pinned');
+  const search = await read('src/utils/petrosAiSearch.ts');
+  assert.ok(search.includes('instantSuggestions'), 'no instant answer before the AI replies');
+  assert.ok(search.includes('TIMEOUT_MS = 20000'), 'the search still waits too long');
+  assert.ok(search.includes('"video":[item'), 'the prompt is not the short one');
+  const panel = await read('src/components/AiSearchPanel.tsx');
+  assert.ok(panel.includes('بهترین انتخاب'), 'the best pick is not marked');
+  assert.ok(panel.includes('instantSuggestions'));
+  assert.ok(panel.includes('enterKeyHint="search"'));
+});
+
 test('the reveal timeline keeps the designed stagger windows', () => {
   const expected = {
     ambience: [0, 350],

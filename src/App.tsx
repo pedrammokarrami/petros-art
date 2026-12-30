@@ -158,7 +158,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#080b10] text-[#f4f3ef] relative overflow-x-hidden flex flex-col items-center justify-center">
+    <div className="min-h-full w-full bg-[#080b10] text-[#f4f3ef] relative overflow-x-hidden flex flex-col items-center justify-center">
       {/* Unified Ambient Graphite & Smoked Lighting Backdrop (No artificial frame/bezel) */}
       <div
         aria-hidden="true"
@@ -315,6 +315,8 @@ export default function App() {
             data-card="search"
             onSubmit={(e) => {
               e.preventDefault();
+              // Let the field go, so the keyboard closes and the panel opens steady.
+              (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.blur();
               setSheetMode(null);
               setSearchOpen(true);
             }}
@@ -329,13 +331,16 @@ export default function App() {
                 style={{ width: '3.7cqw', height: '3.7cqw' }}
               />
               <input
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search movies, music, anime, podcast"
                 placeholder="Search movies, music, anime, podcast"
+                autoComplete="off"
+                autoCapitalize="off"
+                enterKeyHint="search"
                 className="w-full bg-transparent text-white placeholder:text-[#86909e] focus:outline-none truncate"
-                style={{ fontSize: '3cqw' }}
+                style={{ fontSize: 'max(16px, 3cqw)' }}
               />
             </div>
 

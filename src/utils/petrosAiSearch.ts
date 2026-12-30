@@ -14,9 +14,9 @@ import { toFa } from './fa';
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
-const TIMEOUT_MS = 45000;
+const TIMEOUT_MS = 20000;
 const TASTE_KEY = 'petros-art.taste';
-const MAX_PER_KIND = 5;
+const MAX_PER_KIND = 4;
 
 export interface WorkFact {
   label: string;
@@ -42,6 +42,8 @@ export interface WorkItem {
   badges: string[];
   hue: number;
   facts: WorkFact[];
+  /** The AI's first pick for this person: shown as بهترین انتخاب. */
+  best?: boolean;
 }
 
 export interface SearchResult {
@@ -204,17 +206,70 @@ function buildWork(raw: Record<string, unknown>, fallbackKind: WorkKind, index: 
 }
 
 function systemPrompt(): string {
-  const sites = FREE_SOURCES.map((one) => `${one.name} (id: ${one.id}, ${one.access})`).join('; ');
+  const sites = FREE_SOURCES.map((one) => `${one.name}=${one.id} (${one.access})`).join('; ');
   return [
-    'You are the search engine and curator of PETROS -ART, a Persian-language cultural media encyclopedia.',
-    'Split every answer into two lists: video (film, series, anime, documentary) and audio (music, podcast, audiobook, DJ set).',
-    `Only suggest real works that can be played or downloaded for free on one of these sites of the FMHY list: ${sites}.`,
-    'Read the visitor profile in the request and tune every pick to it (their taste, the kinds they open, their past searches).',
-    'Reply with ONLY a JSON object, no text around it: {"video": [item, ...], "audio": [item, ...]} with 3 to 5 items per list.',
-    'An item is {"title": string, "type": "film|series|anime|documentary|music|album|track|podcast|audiobook|dj", "year": number, "genre": string, "rating": number 0-10 (omit if unknown), "duration": string, "source": one of the source ids above, "access": "stream|download|stream & download", "reason": string, "synopsis": string}.',
-    'Every Persian field is written in Persian (reason and synopsis one or two short sentences each). Work titles keep their original name, with the Persian name when it is known.',
-    'Never name a site outside the list, never invent a work, and never write a link.',
+    'You are the search engine of PETROS -ART, a Persian cultural media encyclopedia.',
+    'Answer FAST and SHORT. Split the answer in two lists: video (film, series, anime, documentary) and audio (music, podcast, audiobook, DJ set).',
+    `Only real works playable or downloadable free on one of these FMHY sites: ${sites}.`,
+    'The subject of the request decides every pick: every work you name must be about that subject. The taste line only tunes the picks, it never changes the subject.',
+    'Put the single best pick first.',
+    'Reply with ONLY a JSON object: {"video":[item,...],"audio":[item,...]} — at most 2 items per list, at most 4 items in all, the best pick first.',
+    'Both lists are required and never empty: at least one video item and at least one audio item (for a music subject the video list can hold a concert film or a documentary about it; for a film subject the audio list can hold its soundtrack or score).',
+    'item = {"title": string, "type": "film|series|anime|documentary|music|album|track|podcast|audiobook|dj", "year": number, "genre": string, "rating": number, "duration": string, "source": id, "reason": string, "synopsis": string}.',
+    'reason: one short Persian sentence (max 12 words). synopsis: one short Persian sentence (max 20 words). Omit rating and synopsis when unsure. No links, no markdown, nothing outside the JSON.',
   ].join(' ');
+}
+
+function workFromQuery(query: string, kind: WorkKind, sourceId: string): WorkItem {
+  const source = sourceOrDefault(sourceId, kind);
+  const typeLabel = kind === 'video' ? 'جست‌وجوی تصویری' : 'جست‌وجوی صوتی';
+  return {
+    id: `find-${kind}-${source.id}-${hashOf(query)}`,
+    kind,
+    typeLabel,
+    title: query,
+    subtitle: `جست‌وجو در ${source.label}`,
+    year: null,
+    genre: kind === 'video' ? 'فیلم و سریال' : 'موسیقی و پادکست',
+    rating: null,
+    durationLabel: kind === 'video' ? '۱:۵۲:۰۰' : '۰۴:۳۵',
+    synopsis: '',
+    reason: `این عنوان را مستقیم در ${source.label} جست‌وجو کن؛ رایگان و ${source.accessLabel}.`,
+    sourceId: source.id,
+    sourceLabel: source.label,
+    accessLabel: source.accessLabel,
+    sourceUrl: source.searchUrl(query),
+    badges: badgesFor(kind, source.accessLabel),
+    hue: hashOf(`${query}${source.id}`) % 360,
+    facts: [
+      { label: 'جست‌وجو برای', value: query },
+      { label: 'منبع رایگان', value: `${source.label} · ${source.accessLabel}` },
+    ],
+  };
+}
+
+// What the panel shows at once, before the AI answers: the query on the two
+// best free sources of each kind, and any work of the app's library that fits.
+export function instantSuggestions(query: string): SearchResult {
+  const said = String(query || '').trim();
+  if (!said) return { video: [], audio: [], offline: false };
+  const library = localSuggestions(said);
+  const needle = said.toLowerCase();
+  const hit = (one: WorkItem) =>
+    `${one.title} ${one.subtitle} ${one.genre}`.toLowerCase().includes(needle);
+
+  const video = [
+    ...library.video.filter(hit),
+    workFromQuery(said, 'video', 'youtube'),
+    workFromQuery(said, 'video', 'archive'),
+  ].slice(0, MAX_PER_KIND);
+  const audio = [
+    ...library.audio.filter(hit),
+    workFromQuery(said, 'audio', 'soundcloud'),
+    workFromQuery(said, 'audio', 'bandcamp'),
+  ].slice(0, MAX_PER_KIND);
+
+  return { video, audio, offline: true };
 }
 
 export async function searchWorks(query: string, signal?: AbortSignal): Promise<SearchResult> {
@@ -235,14 +290,21 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODEL,
-        temperature: 0.5,
-        max_tokens: 1400,
+        temperature: 0.4,
+        max_tokens: 550,
         stream: false,
         messages: [
           { role: 'system', content: systemPrompt() },
           {
             role: 'user',
-            content: `درخواست کاربر: ${said}\n\nپروفایل کاربر: ${JSON.stringify(taste)}`,
+            content: [
+              `موضوع درخواست: «${said}»`,
+              'هر پیشنهاد باید دقیقاً دربارهٔ همین موضوع باشد.',
+              `سلیقهٔ کاربر (فقط برای تنظیم، نه تغییر موضوع): ${JSON.stringify({
+                kinds: taste.kinds.slice(0, 4),
+                titles: taste.titles.slice(0, 3),
+              })}`,
+            ].join('\n'),
           },
         ],
       }),
@@ -272,13 +334,15 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
     const video = readList('video');
     const audio = readList('audio');
     if (!video.length && !audio.length) throw new Error('the answer named no work');
+    if (video[0]) video[0].best = true;
+    if (audio[0]) audio[0].best = true;
     rememberSearch(said);
     return { video, audio, offline: false };
   } catch (error) {
     if (error && (error as Error).name === 'AbortError' && signal?.aborted) {
       return { video: [], audio: [], offline: false };
     }
-    return { ...localSuggestions(said), offline: true };
+    return { video: [], audio: [], offline: true };
   } finally {
     if (timer) window.clearTimeout(timer);
   }

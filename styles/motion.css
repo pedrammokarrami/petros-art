@@ -1,151 +1,33 @@
 /*
- * Staggered Spatial Entrance — the numbers below are fallbacks; src/ui/motion.js
- * writes the same values from data/motion.json as CSS custom properties.
+ * Motion styles. All timings and easings live in data/motion.json and are applied by
+ * src/ui/motion.js with the Web Animations API, so nothing here repeats a number.
  *
- *   0ms  –  350ms  canvas opens, ambient lighting comes up
- * 120ms  –  480ms  brand header arrives (-12px → 0 + fade)
- * 220ms  –  560ms  capsule search opens horizontally
- * 300ms  –  760ms  hero settles with a soft reverse zoom (0.96 → 1)
- * 420ms  –  820ms  Arena strip slides in from the left with its waveform
- * 520ms  –  980ms  Movies & Anime, Search & AI Clusters, Music & Waveform stagger in on a subtle spring
- * 680ms  – 1120ms  Podcasts & Downloads and Explore All Media complete the page
- * after 1180ms the page switches to on-demand rendering
+ * - .motion-pending hides the zones until the entrance starts (with a fallback timer
+ *   in index.html in case the module never loads: the class is dropped and the page
+ *   is simply visible).
+ * - .entering is set while the entrance runs: blend modes are flattened so the nine
+ *   moving zones stay cheap to composite.
+ * - .entrance-hold pauses the entrance at ?entrance=hold=<ms> for visual review.
  */
 
-@keyframes ambienceOpen {
-  from { opacity: 0; }
-  to { opacity: 1; }
+html.motion-pending [data-card],
+html.motion-pending .search-shell,
+html.motion-pending #search-go,
+html.motion-pending #ambience {
+  opacity: 0;
 }
 
-@keyframes headerIn {
-  from { opacity: 0; transform: translateY(-12px); }
-  to { opacity: 1; transform: translateY(0); }
+html.entering .card::before {
+  mix-blend-mode: normal;
 }
 
-@keyframes searchOpen {
-  from { opacity: 0; transform: scaleX(0.62); }
-  to { opacity: 1; transform: scaleX(1); }
-}
-
-@keyframes heroSettle {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes arenaIn {
-  from { opacity: 0; transform: translateX(-56px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes cardSpringIn {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes downloadsIn {
-  from { opacity: 0; transform: translateY(22px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes exploreIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.motion-armed #ambience {
-  animation-name: ambienceOpen;
-  animation-duration: var(--enter-duration, 350ms);
-  animation-delay: var(--enter-delay, 0ms);
-  animation-timing-function: var(--enter-ease, cubic-bezier(0.33, 0, 0.2, 1));
-  animation-fill-mode: both;
-  animation-iteration-count: 1;
-  will-change: opacity;
-}
-
-.motion-armed [data-card] {
-  animation-duration: var(--enter-duration, 420ms);
-  animation-delay: var(--enter-delay, 300ms);
-  animation-timing-function: var(--enter-ease, cubic-bezier(0.22, 0.8, 0.3, 1));
-  animation-fill-mode: both;
-  animation-iteration-count: 1;
-  will-change: transform, opacity;
-}
-
-.motion-armed [data-card="header"] {
-  animation-name: headerIn;
-  --enter-delay: 120ms;
-  --enter-duration: 360ms;
-  --enter-ease: cubic-bezier(0.22, 0.8, 0.3, 1);
-}
-
-.motion-armed [data-card="search"] {
-  animation-name: searchOpen;
-  --enter-delay: 220ms;
-  --enter-duration: 340ms;
-  --enter-ease: cubic-bezier(0.25, 0.9, 0.3, 1);
-  transform-origin: left center;
-}
-
-.motion-armed [data-card="hero"] {
-  animation-name: heroSettle;
-  --enter-delay: 300ms;
-  --enter-duration: 460ms;
-  --enter-ease: cubic-bezier(0.16, 0.84, 0.28, 1);
-}
-
-.motion-armed [data-card="arena"] {
-  animation-name: arenaIn;
-  --enter-delay: 420ms;
-  --enter-duration: 400ms;
-  --enter-ease: cubic-bezier(0.2, 0.86, 0.24, 1);
-}
-
-.motion-armed [data-card="movies"] {
-  animation-name: cardSpringIn;
-  --enter-delay: 520ms;
-  --enter-duration: 400ms;
-  --enter-ease: cubic-bezier(0.22, 1.04, 0.3, 1);
-}
-
-.motion-armed [data-card="clusters"] {
-  animation-name: cardSpringIn;
-  --enter-delay: 560ms;
-  --enter-duration: 400ms;
-  --enter-ease: cubic-bezier(0.22, 1.04, 0.3, 1);
-}
-
-.motion-armed [data-card="music"] {
-  animation-name: cardSpringIn;
-  --enter-delay: 600ms;
-  --enter-duration: 380ms;
-  --enter-ease: cubic-bezier(0.22, 1.04, 0.3, 1);
-}
-
-.motion-armed [data-card="downloads"] {
-  animation-name: downloadsIn;
-  --enter-delay: 680ms;
-  --enter-duration: 420ms;
-  --enter-ease: cubic-bezier(0.2, 0.84, 0.3, 1);
-}
-
-.motion-armed [data-card="explore"] {
-  animation-name: exploreIn;
-  --enter-delay: 720ms;
-  --enter-duration: 400ms;
-  --enter-ease: cubic-bezier(0.22, 1.04, 0.3, 1);
-}
-
-/* On-demand mode: once settled, no entrance animation or compositing hint stays alive. */
-.is-settled #ambience,
-.is-settled [data-card] {
-  animation: none;
-  will-change: auto;
+html.entering [data-card],
+html.entering .search-shell {
+  backface-visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .motion-armed #ambience,
-  .motion-armed [data-card] {
-    animation: none !important;
-    will-change: auto;
+  html.entering .card::before {
+    mix-blend-mode: normal;
   }
 }

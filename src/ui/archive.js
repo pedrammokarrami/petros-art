@@ -1,5 +1,6 @@
 import { escapeHTML, formatBytes, formatDuration, formatPercent } from '../core/format.js';
 import { coverSVG } from './covers.js';
+import { upgradeCover } from './cover-api.js';
 
 const CINEMA = ['film', 'series', 'anime'];
 
@@ -88,7 +89,7 @@ export function initArchive({ index, clusterModel, player }) {
         const accent = cluster ? cluster.accent : '#f0a54a';
         const progress = item.progress > 0 && item.progress < 1 ? formatPercent(item.progress) : null;
         return `<button type="button" class="archive-item${item.id === state.selectedId ? ' is-selected' : ''}" data-item="${escapeHTML(item.id)}">
-          <span class="archive-cover">${coverSVG(item, { ratio: item.kind === 'audio' ? 'square' : 'poster' })}</span>
+          <span class="archive-cover" data-cover-id="${escapeHTML(item.id)}">${coverSVG(item, { ratio: item.kind === 'audio' ? 'square' : 'poster' })}</span>
           <span class="archive-item-body">
             <span class="archive-item-title">${escapeHTML(item.title)}</span>
             <span class="archive-item-meta">${escapeHTML(
@@ -104,6 +105,10 @@ export function initArchive({ index, clusterModel, player }) {
         </button>`;
       })
       .join('');
+    for (const host of grid.querySelectorAll('.archive-cover[data-cover-id]')) {
+      const item = byId.get(host.dataset.coverId);
+      if (item) upgradeCover(host, item);
+    }
   }
 
   function detailRows(item) {
@@ -148,7 +153,7 @@ export function initArchive({ index, clusterModel, player }) {
     detail.hidden = false;
     detail.innerHTML = `<div class="detail-sheet" style="--pill: ${escapeHTML(accent)}">
       <button type="button" class="detail-close" data-action="close" aria-label="Close details">×</button>
-      <div class="detail-cover">${coverSVG(item, { ratio: item.kind === 'audio' ? 'square' : 'poster' })}</div>
+      <div class="detail-cover" data-cover-id="${escapeHTML(item.id)}">${coverSVG(item, { ratio: item.kind === 'audio' ? 'square' : 'poster' })}</div>
       <div class="detail-body">
         <p class="eyebrow">${escapeHTML(cluster ? cluster.label : item.category)}${item.year ? ` · ${escapeHTML(String(item.year))}` : ''}</p>
         <h3 class="detail-title">${escapeHTML(item.title)}</h3>
@@ -165,6 +170,8 @@ export function initArchive({ index, clusterModel, player }) {
     </div>`;
 
     renderGrid();
+    const detailCover = detail.querySelector('.detail-cover[data-cover-id]');
+    if (detailCover) upgradeCover(detailCover, item);
     const focusTarget = detail.querySelector('[data-action="play"]');
     if (focusTarget) focusTarget.focus();
   }

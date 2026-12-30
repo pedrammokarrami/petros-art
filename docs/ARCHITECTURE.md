@@ -25,25 +25,31 @@ flowchart TB
     PB1["core/player.js<br/>current item, progress, volume, recent"]
     PB2["core/waveform.js<br/>seeded deterministic signal"]
   end
-  subgraph L4["4 · Presentation layer (DOM only)"]
-    U1["ui/covers.js<br/>procedural SVG cover art"]
-    U2["ui/hydrate.js<br/>hero, movies, cluster graph, download card"]
+  subgraph L3B["4 · Cover provider (online, cached)"]
+    CP1["core/cover-provider.js<br/>query per item, artwork pick, cache shape"]
+    CP2["ui/cover-api.js<br/>iTunes Search (JSONP) → Wikipedia fallback → SVG fallback"]
+  end
+  subgraph L4["5 · Presentation layer (DOM only)"]
+    U1["ui/covers.js<br/>procedural SVG fallback art"]
+    U2["ui/hydrate.js<br/>hero, movies, cluster mark, download card"]
     U3["ui/search.js · ui/archive.js<br/>capsule search, archive view, detail sheet"]
-    U4["ui/audio.js · ui/downloads.js<br/>music controls, download progress"]
-    U5["ui/motion.js · ui/ambience.js<br/>entrance timeline, on-demand settle"]
+    U4["ui/audio.js · ui/downloads.js · ui/waves.js<br/>music controls, download progress, equalizer"]
+    U5["ui/motion.js · ui/ambience.js<br/>Web Animations entrance, on-demand settle"]
   end
   D2 --> P2
   D1 --> P1 --> P2
   P2 --> P3 --> P4
-  D2 --> P3
   D3 --> U5
   D4 --> U5
   P5 --> P3
   P4 --> U2
   P3 --> U3
+  P3 --> CP1 --> CP2
+  CP2 --> U2
+  CP2 --> U4
   PB1 --> U4
   PB2 --> U4
-  U1 --> U2
+  U1 --> CP2
 ```
 
 ASCII view of the same graph:
@@ -64,6 +70,26 @@ motion.json + canvas.json ──► ui/motion ──► settle event ──► o
 | Index & clustering | `core/metadata.js`, `classifier.js`, `indexer.js`, `cluster.js`, `pipeline.js` | data shapes only | DOM, timers, playback |
 | Playback | `core/player.js`, `core/waveform.js` | item ids and durations | DOM, classification |
 | Presentation | `ui/*.js`, `styles/*.css` | DOM and the model passed into it | classification rules, file layout |
+
+## Cover provider (online artwork)
+
+Every film, series, anime, song and podcast resolves its own cover from an online service at
+run time — no cover images are bundled in the project:
+
+1. `core/cover-provider.js` (pure, unit-tested) builds one distinct query per item:
+   songs → `media=music&entity=album` with `title + artist`, films/anime → `media=movie`,
+   series → `media=tvShow&entity=tvSeason`, podcasts → `media=podcast`; it also upgrades
+   the returned `artworkUrl100` to `600x600` and ranks results by title/artist match.
+2. `ui/cover-api.js` asks the **iTunes Search API** through JSONP (keyless, no CORS
+   problem), falls back to the **Wikipedia API** (`origin=*`) page image for films, series
+   and anime, then caches the URL for 14 days in `localStorage`
+   (`petros-art.covers.v1`) so repeat visits are offline and instant.
+3. The resolved URL is loaded into an `Image` with `referrerpolicy="no-referrer"` and
+   swapped into the `.cover` host only after it decodes; until then (or when both providers
+   fail / are offline) the deterministic SVG fallback from `ui/covers.js` stays visible.
+
+Because the query is derived from each item's own title/artist, every card and archive row
+gets a different artwork, and the provider chain knows nothing about playback or layout.
 
 Because `core/` has no DOM dependency it is unit-tested under `node:test` in CI
 (`tests/core.test.mjs`), and the same modules could run in a Service Worker or on the
@@ -100,18 +126,22 @@ future download worker to call directly.
 1. `src/main.js` loads the four JSON files with `fetch` (relative paths, so the app works
    at `/` and at `/petros-art/`).
 2. `runPipelineAll` classifies every record and `buildClusters` builds the clusters.
-3. `initMotion` writes the entrance timing from `data/motion.json` as CSS custom
-   properties, `initAmbience` paints the lighting while the entrance runs.
-4. `hydrate` fills the cards from the index — covers, featured title, cluster graph,
-   hero progress from `player`.
-5. `initSearch`, `initArchive`, `initAudio`, `initDownloads` bind behaviour to the
-   already-rendered canvas. Nothing re-creates the DOM on a timer.
+3. `initAmbience` paints the lighting; `initMotion` builds the beat plan from
+   `data/motion.json` but does not start yet.
+4. `hydrate` fills the cards from the index — covers (fallback SVG now, online artwork when
+   the provider answers), featured title, cluster mark, hero progress from `player` — and
+   `initSearch`, `initArchive`, `initAudio`, `initArenaWave`, `initDownloads` bind behaviour
+   to the already-rendered canvas.
+5. `entrance.run()` plays the staggered entrance once the DOM is complete, and cancels
+   every animation at settle (on-demand rendering). The same run happens on every visit:
+   page load, back/forward cache, returns after 45 s hidden, and `?entrance=replay`.
 
 ## Viewing the page with no JavaScript
 
 `index.html` carries the complete static structure and copy for all nine zones, so a
-missing module degrades to a readable page and the CSS entrance still plays from
-`styles/motion.css`. A failed data load is reported in a small `.boot-error` notice.
+missing module degrades to a readable page: the `motion-pending` class is dropped by a
+fallback timer in the head, and a failed data load is reported in a small `.boot-error`
+notice.
 
 ## Extension points
 

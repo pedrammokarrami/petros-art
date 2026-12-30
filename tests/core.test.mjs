@@ -12,6 +12,16 @@ import { runPipeline, runPipelineAll } from '../src/core/pipeline.js';
 import { createPlayer } from '../src/core/player.js';
 import { waveformBars, seededRandom } from '../src/core/waveform.js';
 import { formatBytes, formatClock, formatDuration, formatPercent, formatRemaining, slugify, hashString } from '../src/core/format.js';
+import {
+  buildCoverQuery,
+  getCachedCover,
+  pickArtwork,
+  pickWikipediaThumbnail,
+  saveCachedCover,
+  upgradeArtworkUrl,
+  wikipediaSearchUrl
+} from '../src/core/cover-provider.js';
+import { buildBeatPlan } from '../src/ui/motion.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -50,18 +60,19 @@ test('filename parser extracts title, year, episode markers and quality', () => 
 test('classifier files every fixture into the right cluster', () => {
   const expected = {
     'meridian-of-dust': 'film',
-    'nine-lanterns': 'anime',
-    northline: 'series',
-    'static-harbor': 'series',
-    'paper-comet': 'anime',
-    'the-long-quiet': 'film',
+    dune: 'film',
+    severance: 'series',
+    dark: 'series',
+    'spirited-away': 'anime',
+    'your-name': 'anime',
+    'princess-mononoke': 'anime',
     'in-the-end': 'song',
-    'ember-drift': 'song',
-    'midnight-glass': 'song',
+    numb: 'song',
+    teardrop: 'song',
     'glass-station-nine': 'podcast',
-    'dust-and-signal': 'podcast',
-    'atlas-of-ash': 'anime'
+    'dust-and-signal': 'podcast'
   };
+  assert.equal(library.length, Object.keys(expected).length);
   for (const record of library) {
     const verdict = classifyRecord(record, clusters);
     assert.equal(verdict.category, expected[record.id], `${record.id} classified as ${verdict.category}`);
@@ -82,9 +93,9 @@ test('indexer builds items, folder plans and per-category counts', () => {
   const podcast = index.items.find((item) => item.id === 'glass-station-nine');
   assert.ok(podcast.folderPath.startsWith('Media/Podcasts/Glass Station Nine (2026)/'));
 
-  const track = index.items.find((item) => item.id === 'ember-drift');
-  assert.equal(track.artist, 'Nova Vale');
-  assert.ok(track.folderPath.startsWith('Media/Music/Ember Drift (2024)/'));
+  const track = index.items.find((item) => item.id === 'teardrop');
+  assert.equal(track.artist, 'Massive Attack');
+  assert.ok(track.folderPath.startsWith('Media/Music/Teardrop (1998)/'));
 });
 
 test('cluster builder groups items and produces a graph', () => {
@@ -214,8 +225,7 @@ test('motion timeline matches the designed entrance windows', () => {
   assert.equal(motion.settle.mode, 'on-demand');
 });
 
-test('canvas data and index.html stay in sync', () => {
-  const ids = canvas.cards.map((card) => card.id);
+test('canvas data and index.html stay in sync', () => {  const ids = canvas.cards.map((card) => card.id);
   assert.equal(ids.length, 9);
   for (const id of ids) {
     assert.ok(html.includes(`data-card="${id}"`), `index.html is missing the ${id} zone`);
@@ -255,7 +265,9 @@ test('every element id the UI modules ask for exists in index.html', async () =>
     'src/ui/archive.js',
     'src/ui/audio.js',
     'src/ui/downloads.js',
-    'src/ui/covers.js'
+    'src/ui/covers.js',
+    'src/ui/waves.js',
+    'src/ui/cover-api.js'
   ];
   for (const module of modules) {
     const source = await readFile(path.join(root, module), 'utf8');
@@ -267,6 +279,95 @@ test('every element id the UI modules ask for exists in index.html', async () =>
         html.includes(`data-${match[1]}="${match[2]}"`),
         `${module} asks for data-${match[1]}="${match[2]}", which index.html does not have`
       );
+    }
+  }
+});
+
+test('cover provider builds a distinct online query per item and upgrades artwork', () => {
+  const index = buildIndex(library, clusters);
+  const seen = new Set();
+  for (const item of index.items) {
+    const query = buildCoverQuery(item);
+    assert.ok(query, `${item.id} has no cover query`);
+    assert.ok(query.term.length > 0);
+    assert.ok(['movie', 'tvShow', 'music', 'podcast'].includes(query.media));
+    const key = `${query.media}:${query.term}`;
+    assert.ok(!seen.has(key), `${item.id} shares the cover query ${key}`);
+    seen.add(key);
+  }
+
+  const song = index.items.find((item) => item.id === 'in-the-end');
+  assert.deepEqual(buildCoverQuery(song), { term: 'In the End Linkin Park', media: 'music', entity: 'album' });
+  const film = index.items.find((item) => item.id === 'dune');
+  assert.equal(buildCoverQuery(film).media, 'movie');
+  assert.equal(buildCoverQuery(film).term, 'Dune 2021');
+  const series = index.items.find((item) => item.id === 'severance');
+  assert.equal(buildCoverQuery(series).media, 'tvShow');
+  const podcast = index.items.find((item) => item.id === 'glass-station-nine');
+  assert.equal(buildCoverQuery(podcast).media, 'podcast');
+
+  assert.equal(
+    upgradeArtworkUrl('https://is1-ssl.mzstatic.com/image/thumb/a/b/100x100bb.jpg'),
+    'https://is1-ssl.mzstatic.com/image/thumb/a/b/600x600bb.jpg'
+  );
+
+  const picked = pickArtwork(
+    {
+      results: [
+        { trackName: 'Unrelated', artistName: 'Nobody', artworkUrl100: 'https://x/100x100bb.jpg' },
+        {
+          trackName: 'In the End',
+          artistName: 'Linkin Park',
+          artworkUrl100: 'https://is1.mzstatic.com/cover/100x100bb.jpg'
+        }
+      ]
+    },
+    { title: 'In the End', artist: 'Linkin Park' }
+  );
+  assert.equal(picked, 'https://is1.mzstatic.com/cover/600x600bb.jpg');
+  assert.equal(pickArtwork({ results: [] }, { title: 'Nothing' }), null);
+
+  const wikiUrl = wikipediaSearchUrl(film);
+  assert.ok(wikiUrl.startsWith('https://en.wikipedia.org/w/api.php?'));
+  assert.ok(wikiUrl.includes('origin=*'));
+  assert.equal(wikipediaSearchUrl(song), null);
+  assert.equal(
+    pickWikipediaThumbnail({ query: { pages: { 1: { thumbnail: { source: 'https://upload.wikimedia.org/poster.jpg' } } } } }),
+    'https://upload.wikimedia.org/poster.jpg'
+  );
+  assert.equal(pickWikipediaThumbnail({ query: { pages: { 1: { thumbnail: { source: 'http://insecure' } } } } }), null);
+
+  const cache = { items: {} };
+  saveCachedCover(cache, 'dune', 'https://cdn/cover.jpg', 'itunes', 1000);
+  assert.equal(getCachedCover(cache, 'dune', 2000, 10000), 'https://cdn/cover.jpg');
+  assert.equal(getCachedCover(cache, 'dune', 20000, 10000), null);
+  assert.equal(getCachedCover(null, 'dune'), null);
+});
+
+test('entrance plan builds a Web Animation for every beat from motion.json', () => {
+  const plan = buildBeatPlan(motion);
+  const byId = new Map(plan.map((beat) => [beat.id, beat]));
+  const expected = ['header', 'search', 'hero', 'arena', 'movies', 'clusters', 'music', 'downloads', 'explore', 'search-arrow', 'ambience'];
+  for (const id of expected) assert.ok(byId.has(id), `plan is missing the ${id} beat`);
+  for (const beat of plan) {
+    assert.ok(beat.selector.length > 0, `${beat.id} has no selector`);
+    assert.ok(Array.isArray(beat.keyframes) && beat.keyframes.length === 2, `${beat.id} needs two keyframes`);
+    assert.equal(beat.keyframes[1].opacity, 1);
+    assert.ok(Number.isFinite(beat.delay) && beat.delay >= 0);
+    assert.ok(Number.isFinite(beat.duration) && beat.duration > 0);
+  }
+  assert.equal(byId.get('search').selector, '.search-shell');
+  assert.equal(byId.get('search').origin, 'left center');
+  assert.equal(byId.get('hero').keyframes[0].transform, 'scale(0.96)');
+  assert.equal(byId.get('arena').keyframes[0].transform, 'translateX(-56px)');
+  assert.equal(byId.get('header').keyframes[0].transform, 'translateY(-12px)');
+  assert.equal(byId.get('search-arrow').keyframes[0].transform, undefined);
+  for (const beat of plan) {
+    const spec = motion.entrance[beat.id];
+    if (spec) {
+      assert.equal(beat.delay, spec.delay);
+      assert.equal(beat.duration, spec.duration);
+      assert.equal(beat.easing, spec.easing);
     }
   }
 });

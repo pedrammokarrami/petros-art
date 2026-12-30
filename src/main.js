@@ -41,13 +41,16 @@ async function boot() {
   const player = createPlayer({ storage: safeStorage() });
 
   initAmbience(data.motion);
-  initMotion(data.motion, data.canvas);
+  const entrance = initMotion(data.motion);
   const mounted = hydrate({ index, clusterModel, player });
   const archive = initArchive({ index, clusterModel, player });
   initSearch({ index, clusterModel, archive });
   initAudio({ index, clusterModel, player });
   initArenaWave();
   initDownloads({ index });
+  // The entrance starts only once the covers, cluster mark and waveforms are in the DOM,
+  // and it runs on every visit (plus back/forward cache restores and ?entrance=replay).
+  entrance.run();
 
   const heroButton = document.getElementById('hero-resume');
   if (heroButton) {
@@ -83,11 +86,13 @@ async function boot() {
   if (dlOpen) dlOpen.addEventListener('click', () => archive.open({ category: 'podcast' }));
 
   window.PetrosArt = {
-    version: '1.0.0',
+    version: '1.1.0',
     data,
     index,
     clusters: clusterModel,
     player,
+    entrance,
+    replayEntrance: () => entrance.replay(),
     openArchive: (options) => archive.open(options)
   };
 }

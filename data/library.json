@@ -1,6 +1,6 @@
 {
   "schema": "petros-art.library/v1",
-  "description": "Development fixtures that imitate what the post-download pipeline produces: each record is one downloaded file with the optional sidecar metadata an extractor could have written next to it. Records without a sidecar title prove the filename parser and classifier work on their own.",
+  "description": "Development fixtures that imitate what the post-download pipeline produces: each record is one downloaded file with the optional sidecar metadata an extractor could have written next to it. Titles are real works so the online cover provider (iTunes Search, Wikipedia fallback) can fetch a distinct artwork for each film, series, anime and song.",
   "records": [
     {
       "id": "meridian-of-dust",
@@ -20,66 +20,98 @@
       }
     },
     {
-      "id": "nine-lanterns",
-      "file": "Nine.Lanterns.S01E06.1080p.WEB-DL.mkv",
-      "hint": "Anime",
-      "sizeBytes": 1932735283,
+      "id": "dune",
+      "file": "Dune.2021.2160p.WEB-DL.x265.mkv",
+      "hint": "Movies",
+      "sizeBytes": 10737418240,
       "downloadedAt": "2026-12-29T21:10:00Z",
-      "featuredMovies": true,
       "sidecar": {
-        "title": "Nine Lanterns",
-        "year": 2025,
-        "genre": "Anime Adventure",
-        "episodes": 12,
-        "durationSec": 1450,
-        "description": "Nine keepers light nine lanterns along a drowned coastline.",
-        "tags": ["adventure", "anime", "lanterns"]
+        "title": "Dune",
+        "year": 2021,
+        "genre": "Sci-Fi Epic",
+        "durationSec": 9300,
+        "quality": "2160p HDR",
+        "description": "A young heir crosses a desert planet to meet his fate.",
+        "tags": ["desert", "epic", "drama"]
       }
     },
     {
-      "id": "northline",
-      "file": "Northline.S02E04.1080p.WEB-DL.mkv",
+      "id": "severance",
+      "file": "Severance.S01E01.1080p.WEB-DL.mkv",
       "hint": "Series",
       "sizeBytes": 2147483648,
       "downloadedAt": "2026-12-27T18:05:00Z",
-      "progress": 0.24
-    },
-    {
-      "id": "static-harbor",
-      "file": "Static.Harbor.S01E08.720p.WEB-DL.mkv",
-      "hint": "Series",
-      "sizeBytes": 1181116006,
-      "downloadedAt": "2026-12-26T20:30:00Z"
-    },
-    {
-      "id": "paper-comet",
-      "file": "Paper.Comet.2023.1080p.BluRay.mkv",
-      "hint": "Anime",
-      "sizeBytes": 4294967296,
-      "downloadedAt": "2026-12-22T15:12:00Z",
+      "progress": 0.24,
       "sidecar": {
-        "title": "Paper Comet",
-        "year": 2023,
-        "genre": "Anime Fantasy",
-        "durationSec": 5820,
-        "description": "A folded comet crosses a city of paper rooftops.",
-        "tags": ["fantasy", "anime"]
+        "title": "Severance",
+        "year": 2022,
+        "genre": "Thriller",
+        "episodes": 9,
+        "durationSec": 3180,
+        "description": "Office workers split their memories between work and home.",
+        "tags": ["thriller", "office"]
       }
     },
     {
-      "id": "the-long-quiet",
-      "file": "The.Long.Quiet.2022.2160p.WEB-DL.mkv",
-      "hint": "Movies",
-      "sizeBytes": 9663676416,
+      "id": "dark",
+      "file": "Dark.S01E01.1080p.WEB-DL.mkv",
+      "hint": "Series",
+      "sizeBytes": 1181116006,
+      "downloadedAt": "2026-12-26T20:30:00Z",
+      "sidecar": {
+        "title": "Dark",
+        "year": 2017,
+        "genre": "Mystery",
+        "episodes": 10,
+        "durationSec": 3060,
+        "description": "A missing child unravels four families across three generations.",
+        "tags": ["mystery", "time"]
+      }
+    },
+    {
+      "id": "spirited-away",
+      "file": "Spirited.Away.2001.1080p.BluRay.mkv",
+      "hint": "Anime",
+      "sizeBytes": 4294967296,
+      "downloadedAt": "2026-12-22T15:12:00Z",
+      "featuredMovies": true,
+      "sidecar": {
+        "title": "Spirited Away",
+        "year": 2001,
+        "genre": "Anime Fantasy",
+        "durationSec": 7500,
+        "description": "A girl wanders into a world of spirits and must find her way home.",
+        "tags": ["anime", "fantasy", "spirits"]
+      }
+    },
+    {
+      "id": "your-name",
+      "file": "Your.Name.2016.1080p.BluRay.mkv",
+      "hint": "Anime",
+      "sizeBytes": 2362232013,
       "downloadedAt": "2026-12-19T22:48:00Z",
       "sidecar": {
-        "title": "The Long Quiet",
-        "year": 2022,
-        "genre": "Drama",
-        "durationSec": 6840,
-        "quality": "2160p",
-        "description": "Two lighthouse keepers split a single winter between them.",
-        "tags": ["drama", "winter"]
+        "title": "Your Name",
+        "year": 2016,
+        "genre": "Anime Romance",
+        "durationSec": 6400,
+        "description": "Two teenagers share a strange, time-crossed connection.",
+        "tags": ["anime", "romance"]
+      }
+    },
+    {
+      "id": "princess-mononoke",
+      "file": "Princess.Mononoke.1997.1080p.BluRay.mkv",
+      "hint": "Anime",
+      "sizeBytes": 3758096384,
+      "downloadedAt": "2026-12-17T13:20:00Z",
+      "sidecar": {
+        "title": "Princess Mononoke",
+        "year": 1997,
+        "genre": "Anime Adventure",
+        "durationSec": 8000,
+        "description": "A prince caught between industry and the forest gods.",
+        "tags": ["anime", "adventure", "forest"]
       }
     },
     {
@@ -100,34 +132,35 @@
       }
     },
     {
-      "id": "ember-drift",
-      "file": "03 - Ember Drift.flac",
+      "id": "numb",
+      "file": "Numb.mp3",
       "hint": "Music",
-      "sizeBytes": 31457280,
+      "sizeBytes": 5900000,
       "downloadedAt": "2026-12-24T11:40:00Z",
       "sidecar": {
-        "title": "Ember Drift",
-        "artist": "Nova Vale",
-        "album": "Slow Furnace",
-        "year": 2024,
-        "genre": "Ambient",
-        "durationSec": 302,
-        "tags": ["ambient", "drift"]
+        "title": "Numb",
+        "artist": "Linkin Park",
+        "album": "Meteora",
+        "year": 2003,
+        "genre": "Rock",
+        "durationSec": 185,
+        "tags": ["rock", "alternative"]
       }
     },
     {
-      "id": "midnight-glass",
-      "file": "Midnight.Glass.flac",
+      "id": "teardrop",
+      "file": "Teardrop.flac",
       "hint": "Music",
-      "sizeBytes": 48234496,
+      "sizeBytes": 26700000,
       "downloadedAt": "2026-12-18T23:02:00Z",
       "sidecar": {
-        "title": "Midnight Glass",
-        "artist": "Sable Choir",
-        "album": "Midnight Glass",
-        "year": 2023,
-        "durationSec": 268,
-        "tags": ["choir", "ambient"]
+        "title": "Teardrop",
+        "artist": "Massive Attack",
+        "album": "Mezzanine",
+        "year": 1998,
+        "genre": "Trip Hop",
+        "durationSec": 330,
+        "tags": ["trip hop", "electronic"]
       }
     },
     {
@@ -160,21 +193,6 @@
         "episode": 9,
         "durationSec": 2580,
         "tags": ["podcast", "signal"]
-      }
-    },
-    {
-      "id": "atlas-of-ash",
-      "file": "Atlas.of.Ash.S01E03.1080p.WEB-DL.mkv",
-      "hint": "Anime",
-      "sizeBytes": 2147483648,
-      "downloadedAt": "2026-12-16T19:35:00Z",
-      "sidecar": {
-        "title": "Atlas of Ash",
-        "year": 2024,
-        "genre": "Anime Drama",
-        "episodes": 13,
-        "durationSec": 1420,
-        "tags": ["anime", "drama"]
       }
     }
   ]

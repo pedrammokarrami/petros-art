@@ -127,7 +127,7 @@ export function podcastArt() {
 export function coverSVG(item, { ratio = 'poster' } = {}) {
   if (item && item.id === 'in-the-end') return albumArt();
   if (item && item.id === 'glass-station-nine') return podcastArt();
-  if (item && (item.featuredMovies || item.id === 'nine-lanterns')) return cinemaArt();
+  if (item && item.featuredMovies) return cinemaArt();
 
   const square = ratio === 'square';
   const width = 100;

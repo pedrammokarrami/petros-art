@@ -16,6 +16,13 @@ main button, prev/next and volume pills); the *Podcasts & Downloads* panel (*Gla
 Nine — Episode 10*, progress knob, speed and percent, teal glass sphere); and the centred
 `Explore All Media` capsule that opens the archive view.
 
+Every film, series, anime, song and podcast resolves its own cover from an online API at
+run time (iTunes Search via JSONP, Wikipedia page image as fallback) and caches the URL
+locally for 14 days; the generated SVG art stays as the instant/offline fallback. The
+staggered entrance runs on every visit through the Web Animations API, driven by
+`data/motion.json`, and settles into on-demand rendering after 1180 ms
+(see [Motion](docs/MOTION.md)).
+
 Live at **https://aipetros.xyz/petros-art/**.
 
 ## Files
@@ -30,9 +37,9 @@ data/canvas.json           the nine canvas zones (layout contract)
 data/clusters.json         cluster taxonomy: labels, accents, folders, classifier keywords
 data/library.json          development fixtures: download records + sidecars
 data/motion.json           entrance delays, durations, easings and the settle point
-src/core/                  pure logic (no DOM): metadata, classifier, indexer, cluster, pipeline, player, waveform
-src/ui/                    DOM only: covers, hydrate, search, archive, audio, downloads, motion, ambience
-tests/core.test.mjs        node:test suite for the core and the data/HTML contract
+src/core/                  pure logic (no DOM): metadata, classifier, indexer, cluster, pipeline, player, waveform, cover-provider
+src/ui/                    DOM only: covers, cover-api, hydrate, search, archive, audio, downloads, waves, motion, ambience
+tests/core.test.mjs        node:test suite for the core, the cover provider, the entrance plan and the data/HTML contract
 docs/                      ARCHITECTURE.md, MOTION.md, DATA_MODEL.md, schema/*.json
 ```
 

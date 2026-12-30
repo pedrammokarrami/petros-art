@@ -7,33 +7,35 @@ export function initArenaWave() {
   const context = canvas.getContext('2d');
   if (!context) return { setLive() {} };
 
-  const bars = waveformBars({ seed: 2027, count: 30, energy: 0.9, floor: 0.1 });
+  const bars = waveformBars({ seed: 2027, count: 24, energy: 0.95, floor: 0.12 });
   let live = true;
 
   function fit() {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const width = canvas.clientWidth || 78;
-    const height = canvas.clientHeight || 36;
+    const width = canvas.clientWidth || 64;
+    const height = canvas.clientHeight || 32;
     canvas.width = Math.max(1, Math.round(width * ratio));
     canvas.height = Math.max(1, Math.round(height * ratio));
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
 
   function draw() {
-    const width = canvas.clientWidth || 78;
-    const height = canvas.clientHeight || 36;
+    const width = canvas.clientWidth || 64;
+    const height = canvas.clientHeight || 32;
     context.clearRect(0, 0, width, height);
-    const gap = 2;
+    const gap = 3;
     const barWidth = Math.max(1.6, width / bars.length - gap);
+    const centerIndex = (bars.length - 1) / 2;
+    context.shadowColor = live ? 'rgba(240, 170, 100, 0.55)' : 'transparent';
+    context.shadowBlur = live ? 6 : 0;
     bars.forEach((value, i) => {
-      const position = i / Math.max(1, bars.length - 1);
-      const center = 1 - Math.abs(position - 0.5) * 2;
-      const envelope = Math.sin(position * Math.PI);
-      const amplitude = live ? 0.22 + value * 0.78 * envelope + center * 0.18 : 0.16 + envelope * 0.22;
+      const distance = Math.abs(i - centerIndex) / Math.max(1, centerIndex);
+      const bell = 0.35 + Math.cos(distance * Math.PI * 0.5) * 0.65;
+      const amplitude = live ? (0.18 + value * 0.82) * bell : 0.2 * bell;
       const barHeight = Math.max(2, Math.min(height - 2, amplitude * (height - 4)));
       const x = i * (barWidth + gap);
       const y = (height - barHeight) / 2;
-      const alpha = live ? 0.28 + center * 0.62 : 0.2 + center * 0.28;
+      const alpha = live ? 0.3 + (1 - distance) * 0.62 : 0.22 + (1 - distance) * 0.28;
       context.fillStyle = live
         ? `rgba(243, 185, 118, ${alpha.toFixed(2)})`
         : `rgba(132, 154, 178, ${alpha.toFixed(2)})`;
@@ -43,6 +45,7 @@ export function initArenaWave() {
       else context.rect(x, y, barWidth, barHeight);
       context.fill();
     });
+    context.shadowBlur = 0;
   }
 
   let fitted = false;

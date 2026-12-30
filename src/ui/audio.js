@@ -1,6 +1,6 @@
 import { clamp01 } from '../core/format.js';
 import { waveformBars } from '../core/waveform.js';
-import { paintCover } from './covers.js';
+import { mountCover } from './cover-api.js';
 
 const PLAY_ICON = '<svg class="ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>';
 const PAUSE_ICON =
@@ -35,8 +35,8 @@ export function initAudio({ index, clusterModel, player }) {
 
   const topContext = canvasTop.getContext('2d');
   const sideContext = canvasSide.getContext('2d');
-  let topBars = waveformBars({ seed: track.seed, count: 44, energy: 0.62 });
-  let sideBars = waveformBars({ seed: track.seed ^ 0x9e3779b9, count: 26, energy: 0.5 });
+  let topBars = waveformBars({ seed: track.seed, count: 26, energy: 0.6 });
+  let sideBars = waveformBars({ seed: track.seed ^ 0x9e3779b9, count: 20, energy: 0.55 });
 
   function fitCanvas(canvas, context) {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -94,7 +94,7 @@ export function initAudio({ index, clusterModel, player }) {
     toggle.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     toggle.setAttribute('aria-pressed', playing ? 'true' : 'false');
     card.classList.toggle('is-playing', playing);
-    if (cover) paintCover(cover, track, { ratio: 'square' });
+    if (cover) mountCover(cover, track, { ratio: 'square' });
     draw();
   }
 
@@ -140,8 +140,8 @@ export function initAudio({ index, clusterModel, player }) {
     track = songs[trackIndex];
     fraction = player.progressOf(track.id) || 0;
     player.load(track, { position: fraction });
-    topBars = waveformBars({ seed: track.seed, count: 44, energy: 0.62 });
-    sideBars = waveformBars({ seed: track.seed ^ 0x9e3779b9, count: 26, energy: 0.5 });
+    topBars = waveformBars({ seed: track.seed, count: 26, energy: 0.6 });
+    sideBars = waveformBars({ seed: track.seed ^ 0x9e3779b9, count: 20, energy: 0.55 });
     paintState();
   }
 
@@ -184,8 +184,8 @@ export function initAudio({ index, clusterModel, player }) {
         track = found;
         trackIndex = songs.indexOf(found);
         fraction = snapshot.positions[track.id] || 0;
-        topBars = waveformBars({ seed: track.seed, count: 44, energy: 0.62 });
-        sideBars = waveformBars({ seed: track.seed ^ 0x9e3779b9, count: 26, energy: 0.5 });
+        topBars = waveformBars({ seed: track.seed, count: 26, energy: 0.6 });
+        sideBars = waveformBars({ seed: track.seed ^ 0x9e3779b9, count: 20, energy: 0.55 });
         paintState();
       }
     }

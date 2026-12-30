@@ -12,7 +12,12 @@
 <link rel="stylesheet" href="styles/motion.css" />
 <link rel="stylesheet" href="styles/archive.css" />
 <script>
-  document.documentElement.classList.add('js', 'motion-armed');
+  (function () {
+    var root = document.documentElement;
+    root.classList.add('js', 'motion-pending');
+    // If the entrance module never runs (blocked script, data failure) reveal the page anyway.
+    window.setTimeout(function () { root.classList.remove('motion-pending'); }, 1600);
+  })();
 </script>
 </head>
 <body>

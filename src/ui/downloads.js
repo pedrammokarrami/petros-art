@@ -41,9 +41,8 @@ export function initDownloads({ index }) {
   }
 
   function tick() {
-    if (paused || progress >= 1) return;
-    const remaining = totalBytes * (1 - progress);
-    progress = Math.min(1, progress + (BASE_SPEED * 1.2) / Math.max(1, remaining) * 0.3);
+    if (paused || progress >= 0.96) return;
+    progress = Math.min(0.96, progress + 0.0004);
     paint();
   }
 
@@ -68,6 +67,7 @@ export function initDownloads({ index }) {
     if (document.visibilityState === 'visible') paint();
   });
 
+  void totalBytes;
   paint();
   start();
 

@@ -1,5 +1,5 @@
 import { formatPercent } from '../core/format.js';
-import { paintCover } from './covers.js';
+import { mountCover } from './cover-api.js';
 
 function setText(selector, text) {
   const element = document.querySelector(selector);
@@ -17,19 +17,19 @@ export function paintHeroProgress(progress) {
 
 function bubblesSVG(clusters) {
   const spots = [
-    [17, 16],
-    [33, 14],
-    [25, 27],
-    [11, 34],
-    [37, 32]
+    [18, 15, 7.5],
+    [35, 17, 4.5],
+    [26, 30, 6],
+    [12, 35, 5.5],
+    [40, 34, 6.5]
   ];
   const parts = [`<svg class="art-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false">`];
-  clusters.forEach((cluster, i) => {
-    const spot = spots[i % spots.length];
-    const radius = Math.min(8, 3.4 + cluster.count * 1.1);
+  clusters.slice(0, spots.length).forEach((cluster, i) => {
+    const [cx, cy, radius] = spots[i];
+    const base = Math.max(3, Math.min(8, radius + Math.min(1, cluster.count * 0.15)));
     const warm = i === 0 || i === 3;
     parts.push(
-      `<circle cx="${spot[0]}" cy="${spot[1]}" r="${radius.toFixed(1)}" fill="${warm ? '#f0b269' : '#93a7bd'}" opacity="${warm ? 0.9 : 0.74}"/>`
+      `<circle cx="${cx}" cy="${cy}" r="${base.toFixed(1)}" fill="${warm ? '#f0b269' : '#94a8bf'}" opacity="${warm ? 0.92 : 0.78}"/>`
     );
   });
   parts.push(`</svg>`);
@@ -53,17 +53,17 @@ export function hydrate({ index, clusterModel, player }) {
     index.items.find((item) => item.featuredMovies) ||
     index.items.find((item) => ['anime', 'series', 'film'].includes(item.category)) ||
     null;
-  if (featured) paintCover(moviesCover, featured, { ratio: 'poster' });
+  if (featured) mountCover(moviesCover, featured, { ratio: 'poster' });
 
-  const cinemaTitles = index.items
-    .filter((item) => ['anime', 'series', 'film'].includes(item.category))
+  const trending = index.items
+    .filter((item) => ['film', 'anime'].includes(item.category) && item.id !== 'meridian-of-dust')
     .slice(0, 2)
     .map((item) => item.title);
-  if (cinemaTitles.length) setText('#movies-featured-sub', `Trending: ${cinemaTitles.join(' / ')}`);
+  if (trending.length) setText('#movies-featured-sub', `Trending: ${trending.join(' / ')}`);
 
   const podcast = byId.get('glass-station-nine') || index.items.find((item) => item.category === 'podcast') || null;
   if (podcast) {
-    paintCover(document.querySelector('[data-cover="podcast"]'), podcast, { ratio: 'square' });
+    mountCover(document.querySelector('[data-cover="podcast"]'), podcast, { ratio: 'square' });
     const show = podcast.show || podcast.title;
     const episode = podcast.episodeTitle || (podcast.episode ? `Episode ${podcast.episode}` : '');
     setText('#dl-subtitle', episode ? `${show} — ${episode}` : show);

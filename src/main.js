@@ -8,6 +8,7 @@ import { hydrate } from './ui/hydrate.js';
 import { initSearch } from './ui/search.js';
 import { initAudio } from './ui/audio.js';
 import { initDownloads } from './ui/downloads.js';
+import { initArenaWave } from './ui/waves.js';
 import { initArchive } from './ui/archive.js';
 
 function safeStorage() {
@@ -45,6 +46,7 @@ async function boot() {
   const archive = initArchive({ index, clusterModel, player });
   initSearch({ index, clusterModel, archive });
   initAudio({ index, clusterModel, player });
+  initArenaWave();
   initDownloads({ index });
 
   const heroButton = document.getElementById('hero-resume');

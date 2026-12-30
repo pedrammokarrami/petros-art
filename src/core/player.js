@@ -1,6 +1,6 @@
 import { clamp01 } from './format.js';
 
-const STORAGE_KEY = 'petros-art.playback';
+const STORAGE_KEY = 'petros-art.playback.v2';
 
 export function createPlayer({ storage = null, volume = 0.7 } = {}) {
   const listeners = new Set();

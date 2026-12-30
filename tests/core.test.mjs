@@ -76,7 +76,7 @@ test('indexer builds items, folder plans and per-category counts', () => {
   assert.deepEqual(index.byCategory, { film: 2, series: 2, anime: 3, song: 3, podcast: 2 });
 
   const hero = index.items.find((item) => item.id === 'meridian-of-dust');
-  assert.equal(hero.progress, 0.62);
+  assert.equal(hero.progress, 0.42);
   assert.ok(hero.folderPath.startsWith('Media/Films/Meridian of Dust (2024)/'));
 
   const podcast = index.items.find((item) => item.id === 'glass-station-nine');

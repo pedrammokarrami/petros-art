@@ -23,7 +23,7 @@ function bubblesSVG(clusters) {
     [11, 34],
     [37, 32]
   ];
-  const parts = [`<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">`];
+  const parts = [`<svg class="art-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false">`];
   clusters.forEach((cluster, i) => {
     const spot = spots[i % spots.length];
     const radius = Math.min(8, 3.4 + cluster.count * 1.1);

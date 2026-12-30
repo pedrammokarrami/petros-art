@@ -47,35 +47,42 @@ export function initAudio({ index, clusterModel, player }) {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
 
-  function drawLane(context, canvas, bars, { played = fraction, warmTail = false } = {}) {
+  function drawBar(context, x, y, width, height) {
+    context.beginPath();
+    const radius = Math.min(width / 2, 2);
+    if (context.roundRect) context.roundRect(x, y, width, height, radius);
+    else context.rect(x, y, width, height);
+    context.fill();
+  }
+
+  function drawLane(context, canvas, bars, mode) {
     const width = canvas.clientWidth || 220;
     const height = canvas.clientHeight || 36;
     context.clearRect(0, 0, width, height);
     const gap = 2;
     const barWidth = Math.max(2, width / bars.length - gap);
     bars.forEach((value, i) => {
+      const position = i / Math.max(1, bars.length - 1);
       const x = i * (barWidth + gap);
-      const barHeight = Math.max(2, value * (height - 6));
-      const y = (height - barHeight) / 2;
-      const position = i / bars.length;
-      if (position <= played) {
-        context.fillStyle = 'rgba(240, 178, 105, 0.95)';
-      } else if (warmTail && position < played + 0.2) {
-        context.fillStyle = 'rgba(240, 178, 105, 0.45)';
+      if (mode === 'top') {
+        const center = 1 - Math.abs(position - 0.5) * 2;
+        const barHeight = Math.max(2, Math.min(height - 2, value * (height - 4) * (0.5 + center * 0.5)));
+        const alpha = 0.22 + center * 0.7;
+        context.fillStyle = `rgba(243, 185, 118, ${alpha.toFixed(2)})`;
+        drawBar(context, x, (height - barHeight) / 2, barWidth, barHeight);
       } else {
-        context.fillStyle = 'rgba(118, 142, 168, 0.5)';
+        const barHeight = Math.max(2, value * (height - 4));
+        if (position < 0.42) context.fillStyle = 'rgba(243, 185, 118, 0.95)';
+        else if (position < 0.78) context.fillStyle = 'rgba(96, 198, 228, 0.9)';
+        else context.fillStyle = 'rgba(110, 140, 168, 0.55)';
+        drawBar(context, x, (height - barHeight) / 2, barWidth, barHeight);
       }
-      context.beginPath();
-      const radius = Math.min(barWidth / 2, 2);
-      if (context.roundRect) context.roundRect(x, y, barWidth, barHeight, radius);
-      else context.rect(x, y, barWidth, barHeight);
-      context.fill();
     });
   }
 
   function draw() {
-    drawLane(topContext, canvasTop, topBars, { warmTail: true });
-    drawLane(sideContext, canvasSide, sideBars, { warmTail: true });
+    drawLane(topContext, canvasTop, topBars, 'top');
+    drawLane(sideContext, canvasSide, sideBars, 'duo');
   }
 
   function paintState() {

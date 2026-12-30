@@ -96,6 +96,12 @@ svg:not(.art-svg):not(.cover-svg) {
   stroke-linejoin: round;
 }
 
+svg.art-svg {
+  stroke: none;
+  width: 100%;
+  height: 100%;
+}
+
 svg.ico-fill,
 svg.ico-fill path,
 svg.ico-fill rect {
@@ -198,11 +204,11 @@ svg.ico-fill rect {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  height: 44px;
-  padding: 0 18px;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: #e9f1fa;
@@ -218,8 +224,8 @@ svg.ico-fill rect {
 }
 
 .pill-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 
 .pill-btn.warm {
@@ -235,9 +241,9 @@ svg.ico-fill rect {
 }
 
 .pill-btn.small {
-  height: 38px;
-  padding: 0 14px;
-  font-size: 13px;
+  height: 36px;
+  padding: 0 13px;
+  font-size: 12px;
 }
 
 /* Warm progress / slider */
@@ -268,13 +274,13 @@ svg.ico-fill rect {
 .slider-knob {
   position: absolute;
   top: 50%;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
   transform: translateY(-50%);
   border-radius: 50%;
   background: radial-gradient(circle at 36% 32%, #fff8ec, #f2b56d 68%, #c67a3d);
-  box-shadow: 0 0 14px rgba(245, 190, 120, 0.9), 0 2px 4px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 12px rgba(245, 190, 120, 0.9), 0 2px 4px rgba(0, 0, 0, 0.5);
   transition: left 0.4s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 

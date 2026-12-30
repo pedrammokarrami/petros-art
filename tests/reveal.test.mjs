@@ -115,7 +115,10 @@ test('the AI world is PETROS -ART only: no gaming marks, no Aigameria copy', asy
   for (const brand of ['PlayStation', 'Xbox', 'Nintendo', 'Rockstar', 'Konami', 'Roblox', 'Steam', 'Godot', 'Unreal', 'itch']) {
     assert.ok(!logos.includes(brand), `the idle marks still carry the ${brand} game logo`);
   }
-  for (const mark of ['film', 'series', 'anime', 'music', 'podcast', 'documentary', 'audiobook', 'dj']) {
+  for (const mark of [
+    'film', 'reel', 'clapper', 'cinema', 'screen', 'camera', 'subtitles', 'glasses',
+    'music', 'vinyl', 'headphones', 'mic', 'waveform', 'speaker', 'dj', 'play',
+  ]) {
     assert.ok(logos.includes(`'${mark}'`), `the idle marks lost the ${mark} glyph`);
   }
   const backend = await read('public/ai/src/chat/aigameria-backend.js');

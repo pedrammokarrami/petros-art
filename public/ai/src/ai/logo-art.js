@@ -1,21 +1,22 @@
 import * as THREE from 'three';
 
 // The marks the core shows when it is idle, drawn once into a mask. Every mark
-// is an original PETROS -ART media glyph, drawn here in a 24 unit square: no
-// brand, logo or game symbol of any other company appears.
+// is an original PETROS -ART glyph of the house's two worlds, cinema and music,
+// drawn here in a 24 unit square: no brand, logo or game symbol of any other
+// company appears.
 
 export const LOGO_HALF = 0.9;
 export const LOGO_KINDS = [
-  'film', 'series', 'anime', 'music',
-  'podcast', 'documentary', 'audiobook', 'dj',
-  'cinema', 'vinyl', 'waveform', 'play',
-  'gallery', 'reel', 'subtitles', 'headphones',
+  'film', 'reel', 'clapper', 'cinema',
+  'screen', 'camera', 'subtitles', 'glasses',
+  'music', 'vinyl', 'headphones', 'mic',
+  'waveform', 'speaker', 'dj', 'play',
 ];
 export const LOGO_LABELS = [
-  'Film', 'Series', 'Anime', 'Music',
-  'Podcast', 'Documentary', 'Audiobook', 'DJ',
-  'Cinema', 'Vinyl', 'Sound', 'Play',
-  'Gallery', 'Reel', 'Subtitles', 'Headphones',
+  'Film', 'Reel', 'Clapperboard', 'Cinema',
+  'Screen', 'Movie Camera', 'Subtitles', '3D Glasses',
+  'Music', 'Vinyl', 'Headphones', 'Microphone',
+  'Sound', 'Speaker', 'DJ', 'Play',
 ];
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -72,7 +73,7 @@ const GLYPHS = {
     });
   },
 
-  series(ctx) {
+  screen(ctx) {
     stroke(ctx, 1.6, () => roundRect(ctx, 2.8, 5.4, 18.4, 12.6, 2));
     stroke(ctx, 1.8, () => {
       ctx.moveTo(12, 18);
@@ -88,13 +89,15 @@ const GLYPHS = {
     });
   },
 
-  anime(ctx) {
+  camera(ctx) {
+    stroke(ctx, 1.6, () => roundRect(ctx, 2.6, 9, 11.4, 9, 2));
+    stroke(ctx, 1.7, () => circle(ctx, 6, 6, 2.9));
+    stroke(ctx, 1.7, () => circle(ctx, 12.6, 6, 2.9));
     fill(ctx, () => {
-      ctx.moveTo(12, 1.8);
-      ctx.quadraticCurveTo(13.2, 8.6, 22.2, 12);
-      ctx.quadraticCurveTo(13.2, 15.4, 12, 22.2);
-      ctx.quadraticCurveTo(10.8, 15.4, 1.8, 12);
-      ctx.quadraticCurveTo(10.8, 8.6, 12, 1.8);
+      ctx.moveTo(14.4, 12);
+      ctx.lineTo(21.4, 8.2);
+      ctx.lineTo(21.4, 18.8);
+      ctx.lineTo(14.4, 15);
       ctx.closePath();
     });
   },
@@ -117,7 +120,7 @@ const GLYPHS = {
     fill(ctx, () => circle(ctx, 15.6, 16.6, 3));
   },
 
-  podcast(ctx) {
+  mic(ctx) {
     fill(ctx, () => roundRect(ctx, 8.8, 2.6, 6.4, 10.4, 3.2));
     stroke(ctx, 1.7, () => {
       ctx.arc(12, 10.8, 6.4, 0.16 * Math.PI, 0.84 * Math.PI);
@@ -130,7 +133,7 @@ const GLYPHS = {
     });
   },
 
-  documentary(ctx) {
+  clapper(ctx) {
     stroke(ctx, 1.6, () => roundRect(ctx, 3, 10.4, 18, 9.6, 1.6));
     stroke(ctx, 1.6, () => {
       ctx.moveTo(3.4, 9.2);
@@ -147,19 +150,10 @@ const GLYPHS = {
     });
   },
 
-  audiobook(ctx) {
-    stroke(ctx, 1.6, () => {
-      ctx.moveTo(12, 6.6);
-      ctx.bezierCurveTo(9, 4.8, 5.6, 4.6, 2.6, 5.8);
-      ctx.lineTo(2.6, 18.6);
-      ctx.bezierCurveTo(5.6, 17.4, 9, 17.6, 12, 19.4);
-      ctx.bezierCurveTo(15, 17.6, 18.4, 17.4, 21.4, 18.6);
-      ctx.lineTo(21.4, 5.8);
-      ctx.bezierCurveTo(18.4, 4.6, 15, 4.8, 12, 6.6);
-      ctx.closePath();
-      ctx.moveTo(12, 6.6);
-      ctx.lineTo(12, 19.4);
-    });
+  glasses(ctx) {
+    stroke(ctx, 1.6, () => roundRect(ctx, 2.4, 8, 19.2, 8, 2.6));
+    fill(ctx, () => circle(ctx, 8, 12, 2.4));
+    fill(ctx, () => circle(ctx, 16, 12, 2.4));
   },
 
   dj(ctx) {
@@ -215,15 +209,19 @@ const GLYPHS = {
     });
   },
 
-  gallery(ctx) {
-    stroke(ctx, 1.6, () => roundRect(ctx, 2.8, 4, 18.4, 16, 2.4));
-    fill(ctx, () => circle(ctx, 8.4, 9, 1.7));
+  speaker(ctx) {
+    fill(ctx, () => roundRect(ctx, 2.4, 9, 4.6, 6, 1.5));
+    fill(ctx, () => {
+      ctx.moveTo(7, 12);
+      ctx.lineTo(12, 7.6);
+      ctx.lineTo(12, 16.4);
+      ctx.closePath();
+    });
+    stroke(ctx, 1.7, () => {
+      ctx.arc(12, 12, 5, -0.55, 0.55);
+    });
     stroke(ctx, 1.5, () => {
-      ctx.moveTo(5, 17.4);
-      ctx.lineTo(10.2, 11.4);
-      ctx.lineTo(13.4, 14.8);
-      ctx.lineTo(16, 12.2);
-      ctx.lineTo(19.4, 17.4);
+      ctx.arc(12, 12, 8.4, -0.5, 0.5);
     });
   },
 

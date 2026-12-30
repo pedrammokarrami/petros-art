@@ -21,9 +21,10 @@ A three.js core with two modes, both exclusive to the PETROS -ART business:
 - **Advisor** — the Art Advisor: reads a style, a title or a photo and recommends works in film,
   series, anime, music, podcast, documentary, audiobook and DJ culture, returned as a structured
   list the visitor can tick off.
-- The idle marks of the core (`src/ai/logo-art.js`) are original PETROS -ART media glyphs — film,
-  series, anime, music, podcast, documentary, audiobook, DJ, cinema, vinyl, sound, play, gallery,
-  reel, subtitles, headphones. No third-party game or brand logo appears anywhere.
+- The idle marks of the core (`src/ai/logo-art.js`) are original PETROS -ART glyphs of the house's
+  two worlds: cinema (film, reel, clapperboard, cinema, screen, movie camera, subtitles, 3D glasses)
+  and music (music, vinyl, headphones, microphone, sound, speaker, DJ, play). No third-party game or
+  brand logo appears anywhere.
 
 On top of that frontend, the staggered spatial entrance is preserved and applied to the new UI:
 

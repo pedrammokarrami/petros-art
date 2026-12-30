@@ -1,0 +1,181 @@
+{
+  "schema": "petros-art.library/v1",
+  "description": "Development fixtures that imitate what the post-download pipeline produces: each record is one downloaded file with the optional sidecar metadata an extractor could have written next to it. Records without a sidecar title prove the filename parser and classifier work on their own.",
+  "records": [
+    {
+      "id": "meridian-of-dust",
+      "file": "Meridian.of.Dust.2024.2160p.WEB-DL.x265.mkv",
+      "hint": "Movies",
+      "sizeBytes": 13841203200,
+      "downloadedAt": "2026-12-28T19:42:00Z",
+      "progress": 0.62,
+      "sidecar": {
+        "title": "Meridian of Dust",
+        "year": 2024,
+        "genre": "Sci-Fi Drama",
+        "durationSec": 6120,
+        "quality": "2160p HDR",
+        "description": "A surveyor crosses a desert of glass towers, following a sunset that refuses to end.",
+        "tags": ["desert", "architecture", "drama"]
+      }
+    },
+    {
+      "id": "nine-lanterns",
+      "file": "Nine.Lanterns.S01E06.1080p.WEB-DL.mkv",
+      "hint": "Anime",
+      "sizeBytes": 1932735283,
+      "downloadedAt": "2026-12-29T21:10:00Z",
+      "featuredMovies": true,
+      "sidecar": {
+        "title": "Nine Lanterns",
+        "year": 2025,
+        "genre": "Anime Adventure",
+        "episodes": 12,
+        "durationSec": 1450,
+        "description": "Nine keepers light nine lanterns along a drowned coastline.",
+        "tags": ["adventure", "anime", "lanterns"]
+      }
+    },
+    {
+      "id": "northline",
+      "file": "Northline.S02E04.1080p.WEB-DL.mkv",
+      "hint": "Series",
+      "sizeBytes": 2147483648,
+      "downloadedAt": "2026-12-27T18:05:00Z",
+      "progress": 0.24
+    },
+    {
+      "id": "static-harbor",
+      "file": "Static.Harbor.S01E08.720p.WEB-DL.mkv",
+      "hint": "Series",
+      "sizeBytes": 1181116006,
+      "downloadedAt": "2026-12-26T20:30:00Z"
+    },
+    {
+      "id": "paper-comet",
+      "file": "Paper.Comet.2023.1080p.BluRay.mkv",
+      "hint": "Anime",
+      "sizeBytes": 4294967296,
+      "downloadedAt": "2026-12-22T15:12:00Z",
+      "sidecar": {
+        "title": "Paper Comet",
+        "year": 2023,
+        "genre": "Anime Fantasy",
+        "durationSec": 5820,
+        "description": "A folded comet crosses a city of paper rooftops.",
+        "tags": ["fantasy", "anime"]
+      }
+    },
+    {
+      "id": "the-long-quiet",
+      "file": "The.Long.Quiet.2022.2160p.WEB-DL.mkv",
+      "hint": "Movies",
+      "sizeBytes": 9663676416,
+      "downloadedAt": "2026-12-19T22:48:00Z",
+      "sidecar": {
+        "title": "The Long Quiet",
+        "year": 2022,
+        "genre": "Drama",
+        "durationSec": 6840,
+        "quality": "2160p",
+        "description": "Two lighthouse keepers split a single winter between them.",
+        "tags": ["drama", "winter"]
+      }
+    },
+    {
+      "id": "in-the-end",
+      "file": "In the End.mp3",
+      "hint": "Music",
+      "sizeBytes": 6150000,
+      "downloadedAt": "2026-12-29T09:20:00Z",
+      "progress": 0.18,
+      "sidecar": {
+        "title": "In the End",
+        "artist": "Linkin Park",
+        "album": "Hybrid Theory",
+        "year": 2000,
+        "genre": "Rock",
+        "durationSec": 216,
+        "tags": ["rock", "nu metal"]
+      }
+    },
+    {
+      "id": "ember-drift",
+      "file": "03 - Ember Drift.flac",
+      "hint": "Music",
+      "sizeBytes": 31457280,
+      "downloadedAt": "2026-12-24T11:40:00Z",
+      "sidecar": {
+        "title": "Ember Drift",
+        "artist": "Nova Vale",
+        "album": "Slow Furnace",
+        "year": 2024,
+        "genre": "Ambient",
+        "durationSec": 302,
+        "tags": ["ambient", "drift"]
+      }
+    },
+    {
+      "id": "midnight-glass",
+      "file": "Midnight.Glass.flac",
+      "hint": "Music",
+      "sizeBytes": 48234496,
+      "downloadedAt": "2026-12-18T23:02:00Z",
+      "sidecar": {
+        "title": "Midnight Glass",
+        "artist": "Sable Choir",
+        "album": "Midnight Glass",
+        "year": 2023,
+        "durationSec": 268,
+        "tags": ["choir", "ambient"]
+      }
+    },
+    {
+      "id": "glass-station-nine",
+      "file": "Glass.Station.Nine.Episode.10.mp3",
+      "hint": "Podcasts",
+      "sizeBytes": 48234496,
+      "downloadedAt": "2026-12-30T08:15:00Z",
+      "sidecar": {
+        "show": "Glass Station Nine",
+        "episodeTitle": "Episode 10",
+        "title": "Glass Station Nine",
+        "year": 2026,
+        "genre": "Podcast",
+        "durationSec": 2740,
+        "description": "A slow radio signal from a station that should not exist.",
+        "tags": ["radio", "podcast"]
+      }
+    },
+    {
+      "id": "dust-and-signal",
+      "file": "Dust.and.Signal.Episode.09.mp3",
+      "hint": "Podcasts",
+      "sizeBytes": 44040192,
+      "downloadedAt": "2026-12-21T07:55:00Z",
+      "sidecar": {
+        "show": "Glass Station Nine",
+        "episodeTitle": "Episode 09",
+        "title": "Dust and Signal",
+        "episode": 9,
+        "durationSec": 2580,
+        "tags": ["podcast", "signal"]
+      }
+    },
+    {
+      "id": "atlas-of-ash",
+      "file": "Atlas.of.Ash.S01E03.1080p.WEB-DL.mkv",
+      "hint": "Anime",
+      "sizeBytes": 2147483648,
+      "downloadedAt": "2026-12-16T19:35:00Z",
+      "sidecar": {
+        "title": "Atlas of Ash",
+        "year": 2024,
+        "genre": "Anime Drama",
+        "episodes": 13,
+        "durationSec": 1420,
+        "tags": ["anime", "drama"]
+      }
+    }
+  ]
+}

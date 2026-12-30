@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aipetros.xyz/petros-art/docs/schema/library.schema.json",
+  "title": "PETROS -ART library records",
+  "type": "object",
+  "required": ["schema", "records"],
+  "properties": {
+    "schema": { "const": "petros-art.library/v1" },
+    "description": { "type": "string" },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file"],
+        "properties": {
+          "id": { "type": "string", "description": "stable id; derived from the title when omitted" },
+          "file": { "type": "string", "description": "downloaded file name as it landed on disk" },
+          "hint": { "type": "string", "description": "folder or collection hint the download manager wrote" },
+          "sizeBytes": { "type": "integer", "minimum": 0 },
+          "downloadedAt": { "type": "string", "format": "date-time" },
+          "progress": { "type": "number", "minimum": 0, "maximum": 1 },
+          "featuredMovies": { "type": "boolean" },
+          "sidecar": {
+            "type": "object",
+            "description": "optional metadata extracted next to the file",
+            "properties": {
+              "title": { "type": "string" },
+              "year": { "type": "integer" },
+              "genre": { "type": "string" },
+              "description": { "type": "string" },
+              "durationSec": { "type": "number", "minimum": 0 },
+              "quality": { "type": "string" },
+              "episodes": { "type": "integer", "minimum": 1 },
+              "episode": { "type": "integer", "minimum": 0 },
+              "episodeTitle": { "type": "string" },
+              "show": { "type": "string" },
+              "artist": { "type": "string" },
+              "album": { "type": "string" },
+              "tags": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+name: ci
+
+# Plain static site: no dependencies are installed. Every module is syntax checked,
+# every JSON file is parsed, the core logic runs under node:test, and the data files
+# are verified to stay in sync with index.html.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax check every module
+        run: |
+          set -euo pipefail
+          find src tests -type f \( -name '*.js' -o -name '*.mjs' \) | sort | while read -r file; do
+            node --check "$file"
+            echo "ok $file"
+          done
+
+      - name: Parse every JSON file
+        run: |
+          set -euo pipefail
+          for file in data/*.json docs/schema/*.json package.json; do
+            FILE="$file" node -e "const fs=require('node:fs');JSON.parse(fs.readFileSync(process.env.FILE,'utf8'));console.log('ok '+process.env.FILE)"
+          done
+
+      - name: Core logic tests
+        run: node --test tests/

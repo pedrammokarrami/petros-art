@@ -1,0 +1,10 @@
+{
+  "name": "petros-art",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PETROS -ART — a single-page glass media canvas and smart library archive",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

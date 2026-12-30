@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0a09" />
+<meta name="color-scheme" content="dark" />
+<meta name="description" content="PETROS -ART — a single-page glass media canvas and smart archive for film, series, anime, music and podcasts." />
+<title>PETROS -ART — Media Archive</title>
+<link rel="stylesheet" href="styles/base.css" />
+<link rel="stylesheet" href="styles/canvas.css" />
+<link rel="stylesheet" href="styles/motion.css" />
+<link rel="stylesheet" href="styles/archive.css" />
+<script>
+  document.documentElement.classList.add('js', 'motion-armed');
+</script>
+</head>
+<body>
+
+<canvas id="ambience" aria-hidden="true"></canvas>
+
+<main class="canvas" id="canvas">
+
+  <!-- 1 · Brand header -->
+  <header class="card zone-header" data-card="header" aria-label="PETROS -ART">
+    <div class="brand">
+      <span class="brand-orb" aria-hidden="true"></span>
+      <div class="brand-text">
+        <span class="brand-title">PETROS <i>-ART</i></span>
+        <span class="brand-sub">media archive · glass studio</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="notify" type="button" aria-label="Notifications">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2c-2.6 0-4.4 1.8-4.4 4.4v3.1L6 14.4v1.1h12v-1.1l-1.6-2.7V8.6c0-2.6-1.8-4.4-4.4-4.4Z"/><path d="M10.1 17.4a2 2 0 0 0 3.8 0"/></svg>
+        <span class="notify-dot" aria-hidden="true"></span>
+      </button>
+      <button class="user-badge" type="button" aria-label="Profile">
+        <span class="user-initials">PA</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 2 · Capsule search -->
+  <section class="card zone-search" data-card="search" aria-label="Search the archive">
+    <div class="search-shell">
+      <span class="search-glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="5.6"/><path d="M15.2 15.2 19.6 19.6"/></svg>
+      </span>
+      <input id="search-input" class="search-input" type="search" placeholder="Search film, series, anime, songs, podcasts" autocomplete="off" spellcheck="false" aria-label="Search the archive" aria-controls="search-panel" />
+      <button id="search-go" class="search-go" type="button" aria-label="Search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"/><path d="m12.4 6.2 5.8 5.8-5.8 5.8"/></svg>
+      </button>
+    </div>
+    <div id="search-panel" class="search-panel" hidden></div>
+  </section>
+
+  <!-- 3 · Hero -->
+  <section class="card zone-hero" data-card="hero" data-hero-item="meridian-of-dust" aria-label="Featured film">
+    <div class="hero-scene" aria-hidden="true">
+      <svg viewBox="0 0 1200 620" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <defs>
+          <linearGradient id="hero-sky" x1="0" y1="0" x2="0.1" y2="1">
+            <stop offset="0" stop-color="#160d09"/>
+            <stop offset="0.34" stop-color="#3a2115"/>
+            <stop offset="0.58" stop-color="#9a5c30"/>
+            <stop offset="0.7" stop-color="#dfa05f"/>
+            <stop offset="0.76" stop-color="#f4cf9d"/>
+            <stop offset="0.84" stop-color="#8a5836"/>
+            <stop offset="1" stop-color="#1a110c"/>
+          </linearGradient>
+          <radialGradient id="hero-sun">
+            <stop offset="0" stop-color="#ffe1b0" stop-opacity="0.95"/>
+            <stop offset="0.35" stop-color="#f6b46c" stop-opacity="0.42"/>
+            <stop offset="1" stop-color="#f6b46c" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="hero-dune-a" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3a2417"/>
+            <stop offset="1" stop-color="#160e0a"/>
+          </linearGradient>
+          <linearGradient id="hero-dune-b" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#241610"/>
+            <stop offset="1" stop-color="#0e0907"/>
+          </linearGradient>
+          <linearGradient id="hero-haze" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f2c188" stop-opacity="0"/>
+            <stop offset="0.6" stop-color="#f2c188" stop-opacity="0.28"/>
+            <stop offset="1" stop-color="#f2c188" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <rect width="1200" height="620" fill="url(#hero-sky)"/>
+        <circle cx="840" cy="352" r="330" fill="url(#hero-sun)"/>
+        <circle cx="840" cy="352" r="58" fill="#f7cd95" opacity="0.9"/>
+        <rect x="0" y="326" width="1200" height="90" fill="url(#hero-haze)"/>
+        <path d="M0 384 C 180 356 300 392 470 372 C 640 352 760 388 920 370 C 1040 356 1130 378 1200 366 L1200 400 L0 400 Z" fill="#6d4529" opacity="0.55"/>
+        <g fill="#150e0a">
+          <polygon points="196,384 252,384 244,176 216,170"/>
+          <polygon points="244,182 392,176 392,196 244,199"/>
+          <polygon points="388,176 420,180 412,384 364,384"/>
+          <rect x="452" y="262" width="74" height="122"/>
+          <rect x="466" y="222" width="48" height="42"/>
+          <rect x="478" y="198" width="26" height="26"/>
+          <rect x="560" y="318" width="26" height="66" opacity="0.72"/>
+          <rect x="600" y="336" width="20" height="48" opacity="0.6"/>
+          <rect x="640" y="348" width="16" height="36" opacity="0.5"/>
+        </g>
+        <g fill="#f0b877" opacity="0.34">
+          <polygon points="250,182 254,182 248,380 244,380"/>
+          <polygon points="418,182 420,184 414,380 411,380"/>
+          <rect x="524" y="264" width="2.4" height="118"/>
+          <rect x="512" y="224" width="2.2" height="38"/>
+        </g>
+        <path d="M0 470 C 220 428 400 496 640 452 C 860 412 1010 488 1200 446 L1200 620 L0 620 Z" fill="url(#hero-dune-a)"/>
+        <path d="M0 556 C 260 512 470 574 720 534 C 900 506 1060 556 1200 528 L1200 620 L0 620 Z" fill="url(#hero-dune-b)"/>
+      </svg>
+    </div>
+    <div class="hero-shade" aria-hidden="true"></div>
+    <div class="hero-body">
+      <p class="eyebrow">Featured film · 4K HDR</p>
+      <h1 class="hero-title">Meridian of Dust</h1>
+      <p class="hero-blurb">A surveyor crosses a desert of glass towers, following a sunset that refuses to end.</p>
+      <div class="hero-progress">
+        <div class="progress-track"><span id="hero-progress-fill" class="progress-fill"></span></div>
+        <div class="hero-progress-meta">
+          <span id="hero-progress-label">1h 04m left</span>
+          <span id="hero-progress-total">1h 42m</span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button id="hero-resume" class="btn-amber" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+          <span class="btn-label">Resume</span>
+        </button>
+        <span class="hero-note">Resumes at 62%</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · Arena / Live Stream strip -->
+  <section class="card zone-arena" data-card="arena" aria-label="Arena live stream">
+    <div class="arena-left">
+      <span class="orbit-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="5"/><ellipse cx="24" cy="24" rx="19" ry="8.5" transform="rotate(-24 24 24)"/><ellipse cx="24" cy="24" rx="19" ry="8.5" transform="rotate(36 24 24)"/></svg>
+      </span>
+      <div class="arena-copy">
+        <h2 class="zone-title">Arena <span class="slash">/ Live Stream</span></h2>
+        <p class="zone-sub">Champions circuit · round of eight</p>
+      </div>
+    </div>
+    <div class="arena-wave" aria-hidden="true">
+      <canvas id="arena-wave" class="wave-canvas" height="56"></canvas>
+    </div>
+    <div class="arena-right">
+      <span class="arena-viewers"><i class="live-dot"></i><span id="arena-viewers">12.4k watching</span></span>
+      <button id="arena-toggle" class="btn-circle" type="button" aria-label="Play live stream" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- 5 · Movies & Anime vertical column -->
+  <section class="card zone-movies" data-card="movies" aria-label="Movies and anime">
+    <header class="zone-head">
+      <h2 class="zone-title">Movies &amp; Anime</h2>
+      <span class="zone-count" id="movies-count">— titles</span>
+    </header>
+    <div class="movies-cover cover" data-cover="movies" aria-hidden="true"></div>
+    <div class="movies-meta">
+      <strong id="movies-featured-title">Nine Lanterns</strong>
+      <span id="movies-featured-sub">Anime · 2025</span>
+    </div>
+    <button id="movies-open" class="btn-ghost" type="button">
+      <span>Open Cinema</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"/><path d="m12.4 6.2 5.8 5.8-5.8 5.8"/></svg>
+    </button>
+  </section>
+
+  <!-- 6 · Search & AI Clusters compact card -->
+  <section class="card zone-clusters" data-card="clusters" aria-label="Search and AI clusters">
+    <header class="zone-head">
+      <h2 class="zone-title">Search &amp; AI Clusters</h2>
+    </header>
+    <div class="cluster-graph" id="cluster-graph" aria-hidden="true"></div>
+    <p class="zone-sub" id="cluster-summary">5 clusters · 0 indexed</p>
+    <button id="clusters-explore" class="btn-link" type="button">Explore</button>
+  </section>
+
+  <!-- 7 · Music & Waveform asymmetric module -->
+  <section class="card zone-music" data-card="music" aria-label="Music and waveform" data-track="in-the-end">
+    <div class="album cover" data-cover="music" aria-hidden="true"></div>
+    <div class="music-body">
+      <div class="music-head">
+        <h2 class="zone-title">Music &amp; Waveform</h2>
+        <span class="music-source">LOCAL FILE</span>
+      </div>
+      <div class="music-track">
+        <strong id="music-title">In the End</strong>
+        <span id="music-artist">Linkin Park</span>
+      </div>
+      <canvas id="music-wave" class="wave-canvas dual" height="88" aria-hidden="true"></canvas>
+      <div class="music-controls">
+        <button class="ctl" id="music-prev" type="button" aria-label="Previous track">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12"/><path d="M18 6.5 10 12l8 5.5Z"/></svg>
+        </button>
+        <button class="ctl ctl-main" id="music-toggle" type="button" aria-label="Play" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+        </button>
+        <button class="ctl" id="music-next" type="button" aria-label="Next track">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12"/><path d="M6 6.5 14 12l-8 5.5Z"/></svg>
+        </button>
+        <label class="volume">
+          <span class="volume-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4.5 9.6h3L12 6v12l-4.5-3.6h-3Z"/><path d="M15.4 9.4a3.8 3.8 0 0 1 0 5.2"/></svg>
+          </span>
+          <input id="music-volume" type="range" min="0" max="100" value="70" step="1" aria-label="Volume" />
+        </label>
+        <span class="music-time" id="music-time">0:00</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 · Podcasts & Downloads -->
+  <section class="card zone-download" data-card="downloads" data-download="glass-station-nine" aria-label="Podcasts and downloads">
+    <header class="zone-head">
+      <h2 class="zone-title">Podcasts &amp; Downloads</h2>
+    </header>
+    <div class="dl-cover cover" data-cover="podcast" aria-hidden="true"></div>
+    <div class="dl-meta">
+      <strong id="dl-title">Glass Station Nine</strong>
+      <span id="dl-episode">Episode 10</span>
+      <span id="dl-size" class="dl-size"></span>
+    </div>
+    <div class="progress-track thin"><span id="dl-progress-fill" class="progress-fill" style="width: 78%"></span></div>
+    <div class="dl-stats">
+      <span id="dl-speed">12.4 MB/s</span>
+      <span id="dl-percent">78%</span>
+    </div>
+    <button id="dl-orb" class="glass-orb" type="button" aria-label="Pause download" aria-pressed="false">
+      <span class="orb-core" aria-hidden="true"></span>
+    </button>
+  </section>
+
+  <!-- 9 · Explore All Media -->
+  <div class="zone-explore" data-card="explore">
+    <button id="explore-all" class="pill-explore" type="button">
+      <span>Explore All Media</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"/><path d="m12.4 6.2 5.8 5.8-5.8 5.8"/></svg>
+    </button>
+  </div>
+
+</main>
+
+<!-- Archive view -->
+<section id="archive" class="archive" hidden aria-label="Archive">
+  <header class="archive-bar">
+    <button id="archive-back" class="archive-back" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+      <span>Canvas</span>
+    </button>
+    <div class="archive-heading">
+      <h2>Archive</h2>
+      <p id="archive-count">—</p>
+    </div>
+  </header>
+  <div class="archive-filters" id="archive-filters" role="tablist" aria-label="Filter archive by cluster"></div>
+  <div class="archive-query" id="archive-query" hidden></div>
+  <div class="archive-grid" id="archive-grid"></div>
+  <aside id="archive-detail" class="detail" hidden aria-label="Item details"></aside>
+</section>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

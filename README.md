@@ -1,0 +1,77 @@
+# PETROS -ART
+
+A single-page glass media canvas and smart archive: a dark graphite/warm-black board with
+smoked-glass panels, a lit orb brand mark, a capsule search that suggests results grouped
+by Film / Series / Anime / Song / Podcast, a hero feature (*Meridian of Dust*), a live
+Arena strip, a Movies & Anime column, a cluster graph, a music module (*In the End —
+Linkin Park*), a download panel (*Glass Station Nine — Episode 10*) and a floating
+`Explore All Media` capsule that opens the full archive.
+
+No bottom tab bar, no hamburger, no uniform card grid, no build step.
+
+Live at **https://aipetros.xyz/petros-art/**.
+
+## Files
+
+```
+index.html                 the nine zones, the desert scene, the archive shell
+styles/base.css            tokens, warm-dark background, glass surface, buttons
+styles/canvas.css          asymmetric grid, per-zone styling, tablet/phone layouts
+styles/motion.css          entrance keyframes + on-demand settle rules
+styles/archive.css         archive view and detail sheet
+data/canvas.json           the nine canvas zones (layout contract)
+data/clusters.json         cluster taxonomy: labels, accents, folders, classifier keywords
+data/library.json          development fixtures: download records + sidecars
+data/motion.json           entrance delays, durations, easings and the settle point
+src/core/                  pure logic (no DOM): metadata, classifier, indexer, cluster, pipeline, player, waveform
+src/ui/                    DOM only: covers, hydrate, search, archive, audio, downloads, motion, ambience
+tests/core.test.mjs        node:test suite for the core and the data/HTML contract
+docs/                      ARCHITECTURE.md, MOTION.md, DATA_MODEL.md, schema/*.json
+```
+
+## Run locally
+
+Any static server works, for example from the repository root:
+
+```bash
+python3 -m http.server 8080
+# open http://localhost:8080/
+```
+
+`fetch` is used for `data/*.json`, so opening `index.html` from `file://` shows the static
+canvas with a boot notice instead of the hydrated cards.
+
+## Verify
+
+```bash
+node --check src/main.js
+node --test tests/
+```
+
+CI (`.github/workflows/ci.yml`) runs the same checks on every push: syntax check of every
+module, JSON parse of every data file, and the core test suite — including a test that
+proves `index.html`, `data/canvas.json` and `data/motion.json` stay in sync.
+
+## Deploy
+
+The page is plain static files served at `/petros-art/`:
+
+- **aipetros.xyz/petros-art/** — the `petros-art` branch of the deploy workflow in
+  `code-studio` (`.github/workflows/deploy-petros-art.yml`) pulls these files from this
+  public repository, syntax checks them, writes them into the `aipetros.xyz` nginx web root
+  under `petros-art/` and reads the live page back.
+- **Preview** — the repository is tagged as a web app, so Run publishes it to the
+  FreeMilk preview link.
+
+## Extending
+
+- Add a media kind: add a cluster in `data/clusters.json`, then a fixture in
+  `data/library.json`. The classifier, folder plan, archive filter, cluster graph and
+  search suggestions pick it up.
+- Add a download: push a record shaped like `docs/schema/library.schema.json` through
+  `runPipeline(download, clusters)` (exported on `window.PetrosArt`) and re-render.
+- Change the entrance: edit `data/motion.json` only; `docs/MOTION.md` documents the
+  contract.
+
+Docs: [Architecture](docs/ARCHITECTURE.md) · [Motion](docs/MOTION.md) ·
+[Data model](docs/DATA_MODEL.md).

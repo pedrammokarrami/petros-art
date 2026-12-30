@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aipetros.xyz/petros-art/docs/schema/canvas.schema.json",
+  "title": "PETROS -ART canvas",
+  "type": "object",
+  "required": ["schema", "cards"],
+  "properties": {
+    "schema": { "const": "petros-art.canvas/v1" },
+    "description": { "type": "string" },
+    "grid": {
+      "type": "object",
+      "properties": {
+        "desktop": { "type": "object" },
+        "mid": { "type": "object" },
+        "mobile": { "type": "object" }
+      }
+    },
+    "cards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "area", "title", "kind", "span", "action"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": ["header", "search", "hero", "arena", "movies", "clusters", "music", "downloads", "explore"]
+          },
+          "area": { "type": "string", "description": "named grid area the zone is placed in" },
+          "title": { "type": "string" },
+          "kind": { "type": "string" },
+          "span": {
+            "type": "object",
+            "required": ["desktop", "mid", "mobile"],
+            "properties": {
+              "desktop": { "type": "string" },
+              "mid": { "type": "string" },
+              "mobile": { "type": "string" }
+            }
+          },
+          "action": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string" },
+              "controls": { "type": "array", "items": { "type": "string" } },
+              "output": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

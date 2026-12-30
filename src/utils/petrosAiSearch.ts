@@ -296,13 +296,13 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
     else signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
 
-  try {
+  const ask = async (temperature: number): Promise<SearchResult> => {
     const response = await fetch(`${PETROS_V1}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODEL,
-        temperature: 0.35,
+        temperature,
         max_tokens: 1200,
         stream: false,
         messages: [
@@ -310,9 +310,9 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
           {
             role: 'user',
             content: [
-              `موضوع درخواست: «${said}»`,
-              'هر پیشنهاد باید دقیقاً دربارهٔ همین موضوع باشد.',
-              `سلیقهٔ کاربر (فقط برای تنظیم، نه تغییر موضوع): ${JSON.stringify({
+              `Subject: "${said}"`,
+              'Every pick must be about this subject.',
+              `Taste (orders the picks only, never changes the subject): ${JSON.stringify({
                 kinds: taste.kinds.slice(0, 4),
                 titles: taste.titles.slice(0, 3),
               })}`,
@@ -328,8 +328,6 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
     const parsed = parseJsonObject(text);
     if (!parsed) throw new Error('the answer held no JSON');
 
-    const sources = Array.isArray(parsed.sources) ? parsed.sources : [];
-    void sources;
     const readList = (key: WorkKind): WorkItem[] => {
       const raw = parsed[key];
       if (!Array.isArray(raw)) return [];
@@ -348,8 +346,28 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
     if (!video.length && !audio.length) throw new Error('the answer named no work');
     if (video[0]) video[0].best = true;
     if (audio[0]) audio[0].best = true;
-    rememberSearch(said);
     return { video, audio, offline: false };
+  };
+
+  try {
+    // A model that answers with nothing usable gets one more try, cooler, so a
+    // search almost never comes back empty.
+    let result: SearchResult | null = null;
+    try {
+      result = await ask(0.35);
+    } catch {
+      result = null;
+    }
+    if (!result) {
+      try {
+        result = await ask(0.15);
+      } catch {
+        result = null;
+      }
+    }
+    if (!result) return { video: [], audio: [], offline: true };
+    rememberSearch(said);
+    return result;
   } catch (error) {
     if (error && (error as Error).name === 'AbortError' && signal?.aborted) {
       return { video: [], audio: [], offline: false };

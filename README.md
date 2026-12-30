@@ -1,14 +1,29 @@
 # PETROS -ART
 
-Smoked-glass single-page media canvas. The frontend is taken from
+Smoked-glass single-page media canvas of the PETROS -ART media house. The frontend is taken from
 [`pedrammokarrami/Ui-art`](https://github.com/pedrammokarrami/Ui-art) (React 19 + Vite + Tailwind v4,
 container-query scaled) and keeps every card shape and proportion of the reference: orb header with
 unequal bell and HU badge, capsule search with its round arrow, the *Meridian of Dust* hero, the
 *Arena / Live Stream* strip, the asymmetric Movies & Anime + Search & AI Clusters + sculpted audio deck
 pair, and the Podcasts & Downloads card with its glass orb — plus the
-context sheet and immersive player it ships with. At the bottom sits the aigameria.com reactor dock
+context sheet and immersive player it ships with. At the bottom sits the reactor dock
 (`ai-dock-reactor.jpg`, clipped to its silhouette) as the portal to the PETROS -ART AI world in
-`public/ai/`.
+`public/ai/`. The canvas paints its own backdrop (`petros-art-backdrop.svg`) and carries its own
+icon (`public/favicon.svg`).
+
+## The AI world (`public/ai/`)
+
+A three.js core with two modes, both exclusive to the PETROS -ART business:
+
+- **Ask** — answers PETROS -ART questions only (the media worlds, the canvas, playback, downloads
+  and the AI features) through the Petros AI API (`https://aipetros.xyz/v1`, model `petros-auto`)
+  and steers anything else back to a film, series, album, podcast or DJ set.
+- **Advisor** — the Art Advisor: reads a style, a title or a photo and recommends works in film,
+  series, anime, music, podcast, documentary, audiobook and DJ culture, returned as a structured
+  list the visitor can tick off.
+- The idle marks of the core (`src/ai/logo-art.js`) are original PETROS -ART media glyphs — film,
+  series, anime, music, podcast, documentary, audiobook, DJ, cinema, vinyl, sound, play, gallery,
+  reel, subtitles, headphones. No third-party game or brand logo appears anywhere.
 
 On top of that frontend, the staggered spatial entrance is preserved and applied to the new UI:
 

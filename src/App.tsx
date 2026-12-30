@@ -155,9 +155,9 @@ export default function App() {
         data-card="ambience"
         className="pointer-events-none fixed inset-0 overflow-hidden bg-[#080b10]"
       >
-        {/* Aigameria's corridor backdrop, copied from aigameria.com */}
+        {/* PETROS -ART's own smoked-glass backdrop */}
         <img
-          src="./src/assets/images/corridor-bg.jpg"
+          src="./src/assets/images/petros-art-backdrop.svg"
           alt=""
           decoding="async"
           className="absolute inset-0 w-full h-full object-cover"
@@ -385,7 +385,7 @@ export default function App() {
             onTogglePauseDownload={handleToggleBannerDownload}
           />
 
-          {/* 7. PETROS AI PORTAL — the aigameria.com reactor dock: photo wing clipped to its silhouette */}
+          {/* 7. PETROS -ART AI PORTAL — the reactor dock photo, clipped to its silhouette */}
           <a
             data-card="portal"
             href="./ai/"

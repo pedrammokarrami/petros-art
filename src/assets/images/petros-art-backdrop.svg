@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1018"/>
+      <stop offset=".45" stop-color="#070a11"/>
+      <stop offset="1" stop-color="#04060a"/>
+    </linearGradient>
+    <radialGradient id="cool" cx=".26" cy=".12" r=".72">
+      <stop offset="0" stop-color="#3f7d97" stop-opacity=".38"/>
+      <stop offset=".45" stop-color="#1d3a4d" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#0a1018" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="warm" cx=".78" cy=".88" r=".66">
+      <stop offset="0" stop-color="#c98b4a" stop-opacity=".34"/>
+      <stop offset=".5" stop-color="#6e4a26" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#06080d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx=".5" cy=".46" r=".78">
+      <stop offset=".55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity=".72"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5d09c" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#f5d09c" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="perf" width="64" height="46" patternUnits="userSpaceOnUse">
+      <rect x="22" y="12" width="20" height="22" rx="5" fill="#e7edf5" opacity=".055"/>
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#cool)"/>
+  <rect width="1920" height="1080" fill="url(#warm)"/>
+  <g opacity=".55">
+    <polygon points="1180,-40 1920,-40 1920,240 1420,300" fill="url(#beam)"/>
+    <polygon points="60,1120 760,1120 520,760 20,820" fill="#72c4d4" opacity=".05"/>
+  </g>
+  <rect x="0" y="0" width="74" height="1080" fill="url(#perf)"/>
+  <rect x="1846" y="0" width="74" height="1080" fill="url(#perf)"/>
+  <rect x="0" y="534" width="1920" height="2" fill="#8fd0e0" opacity=".06"/>
+  <rect width="1920" height="1080" fill="url(#vignette)"/>
+</svg>

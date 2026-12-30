@@ -184,7 +184,7 @@ body[data-state="ERROR"] .status-dot {
 }
 
 .caption:empty::before {
-  content: "Type a message, or paste an image or video link to see Aigameria form it.";
+  content: "Type a message, or paste an image or video link to see PETROS -ART form it.";
   color: var(--muted);
   font-size: 14px;
 }
@@ -706,7 +706,7 @@ textarea,
 
 
 /* ------------------------------------------------------------ the projector */
-/* Aigameria is a projection, so the shell is cyan light on black: a hologram
+/* PETROS -ART's AI core is a projection, so the shell is cyan light on black: a hologram
    of a brain, and glass panels that read as the projector's own display. */
 
 :root {
@@ -1911,7 +1911,7 @@ body[data-lens="coach"] .status-dot {
 }
 
 
-/* Media Coach kind chips inside the lens shelf (film, series, anime, music, podcast, documentary, audiobook, DJ) */
+/* Art Advisor kind chips inside the mode shelf (film, series, anime, music, podcast, documentary, audiobook, DJ) */
 .kind-chip.is-active,
 .kind-chip[aria-pressed="true"] {
   border-color: rgba(235, 174, 103, 0.55);

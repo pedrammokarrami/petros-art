@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 async function read(relative) {
@@ -95,7 +94,7 @@ test('the AI world keeps the Aigameria core and is wired to the Petros AI API', 
     assert.ok(backend.includes(kind), `coach prompt is missing the ${kind} expertise`);
   }
   const main = await read('public/ai/src/main.js');
-  assert.ok(main.includes('PETROS -ART Media Coach'));
+  assert.ok(main.includes('PETROS -ART Art Advisor'));
   assert.ok(main.includes('kind: lens.kind'));
   const voice = await read('public/ai/src/chat/voice.js');
   assert.ok(voice.includes("type: 'input_audio'"));
@@ -108,8 +107,39 @@ test('the AI world keeps the Aigameria core and is wired to the Petros AI API', 
   assert.ok(css.includes('.petros-dock') && css.includes('clip-path: url(#petrosDockSilhouette)'));
 });
 
-test('the canvas paints the Aigameria corridor backdrop behind the ambience layer', async () => {
-  assert.ok(appSource.includes('./src/assets/images/corridor-bg.jpg'), 'the Aigameria corridor background is not used');
-  const image = await readFile(path.join(root, 'src/assets/images/corridor-bg.jpg'));
-  assert.ok(image.byteLength > 20000, 'the corridor background image is missing or empty');
+test('the AI world is PETROS -ART only: no gaming marks, no Aigameria copy', async () => {
+  const html = await read('public/ai/index.html');
+  assert.ok(html.includes('<span id="statusText">PETROS -ART</span>'));
+  assert.ok(html.includes('Choose the mode'), 'the mode shelf is still talking about game rooms');
+  const logos = await read('public/ai/src/ai/logo-art.js');
+  for (const brand of ['PlayStation', 'Xbox', 'Nintendo', 'Rockstar', 'Konami', 'Roblox', 'Steam', 'Godot', 'Unreal', 'itch']) {
+    assert.ok(!logos.includes(brand), `the idle marks still carry the ${brand} game logo`);
+  }
+  for (const mark of ['film', 'series', 'anime', 'music', 'podcast', 'documentary', 'audiobook', 'dj']) {
+    assert.ok(logos.includes(`'${mark}'`), `the idle marks lost the ${mark} glyph`);
+  }
+  const backend = await read('public/ai/src/chat/aigameria-backend.js');
+  assert.ok(backend.includes('PETROS -ART only'), 'the assistant is not limited to the PETROS -ART business');
+  assert.ok(backend.includes('Art Advisor'), 'the advisor prompt is gone');
+  assert.ok(!backend.toLowerCase().includes('game room'), 'the coach prompt still speaks of game rooms');
+  const main = await read('public/ai/src/main.js');
+  assert.ok(!main.includes('Media Coach'));
+  assert.ok(main.includes("'Advisor'"), 'the advisor mode label is missing');
+});
+
+test('the canvas paints its own PETROS -ART backdrop and icon', async () => {
+  assert.ok(appSource.includes('./src/assets/images/petros-art-backdrop.svg'), 'the PETROS -ART backdrop is not used');
+  assert.ok(!appSource.includes('corridor-bg.jpg'), 'the old Aigameria corridor backdrop is still referenced');
+  const backdrop = await read('src/assets/images/petros-art-backdrop.svg');
+  assert.ok(backdrop.includes('<svg') && backdrop.includes('viewBox="0 0 1920 1080"'));
+  const icon = await read('public/favicon.svg');
+  assert.ok(icon.includes('<svg'));
+  const html = await read('index.html');
+  assert.ok(html.includes('favicon.svg'));
+  assert.ok(!html.includes('Vesper'));
+  const meta = JSON.parse(await read('metadata.json'));
+  assert.equal(meta.name, 'PETROS -ART');
+  assert.ok(!JSON.stringify(meta).includes('GEMINI'), 'a leftover Gemini capability is still declared');
+  const ai = await read('public/ai/index.html');
+  assert.ok(ai.includes('../favicon.svg'), 'the AI world has no icon');
 });

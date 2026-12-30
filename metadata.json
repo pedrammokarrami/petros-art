@@ -1,6 +1,6 @@
 {
-  "name": "Vesper",
-  "description": "Next-generation intelligent cross-platform media player combining VLC-grade playback reliability with smoked-glass craft and integrated AI media workflows.",
+  "name": "PETROS -ART",
+  "description": "PETROS -ART — a media house and its smoked-glass media app: film, series, anime, music, podcasts, documentaries, audiobooks and DJ sets, with the Petros AI assistant and Art Advisor.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

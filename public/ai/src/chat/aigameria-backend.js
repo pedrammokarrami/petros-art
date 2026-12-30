@@ -1,13 +1,15 @@
 // The Petros AI API behind the chat.
 //
-// Aigameria's page talks to window.AigameriaAPI.send(...) and expects back
+// The AI world page talks to window.AigameriaAPI.send(...) and expects back
 // { text, media?, speech?, structured?, language? }. This module answers that
 // contract with the keyless Petros AI API (https://aipetros.xyz/v1, model
-// petros-auto, OpenAI-compatible): the Ask room asks a media assistant, the
-// Coach room asks the Media Coach (film, series, anime, music, podcast,
-// documentary, audiobook, DJ) which also returns a structured plan, and an
-// attached photo travels as an OpenAI image_url content part so the model can
-// read the frame, poster or cover. Nothing else in the core changes.
+// petros-auto, OpenAI-compatible), and every answer belongs to the PETROS -ART
+// business alone: the Ask mode answers PETROS -ART questions (its works, the
+// canvas, playback, downloads and the AI features), the Advisor mode
+// recommends works in film, series, anime, music, podcast, documentary,
+// audiobook and DJ culture and returns a structured list. An attached photo
+// travels as an OpenAI image_url content part so the model can read the frame,
+// poster or cover. Nothing else in the core changes.
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
@@ -15,6 +17,8 @@ const PHOTO_EDGE = 1024;
 const PHOTO_QUALITY = 0.82;
 const REQUEST_TIMEOUT = 90000;
 const HISTORY_LIMIT = 14;
+
+const HOUSE = 'PETROS -ART, a media house and its media app: films, series, anime, music, podcasts, documentaries, audiobooks and DJ sets.';
 
 const KINDS = {
   film: 'Film',
@@ -28,14 +32,14 @@ const KINDS = {
 };
 
 const KIND_PROMPT = {
-  film: 'film: story, scenes, cinematography, cuts, sound, watch order and where to find it',
-  series: 'series: episodes, seasons, arcs, pacing and where to resume',
-  anime: 'anime: arcs, episode order, source material, sub/dub and studio context',
-  music: 'music: tracks, albums, arrangement, mix, listening order and referencing',
-  podcast: 'podcast: episodes, hosts, topics, listening order and note-taking',
-  documentary: 'documentary: subject, archive footage, structure and verification',
-  audiobook: 'audiobook: chapters, narration, editions, reading pace and follow-ups',
-  dj: 'DJ sets: track selection, harmonic mixing, cue points, transitions, gear and set structure',
+  film: 'film: story, style, cinematography, mood, directors of that school and what to watch next',
+  series: 'series: seasons, arcs, pacing, tone, where to start and what is close to it',
+  anime: 'anime: arcs, order, source material, studios and works of the same style',
+  music: 'music: tracks, albums, scene, mix and listening order that fits the taste',
+  podcast: 'podcast: shows, hosts, topics, listening order and episodes worth starting with',
+  documentary: 'documentary: subject, archive footage, structure and adjacent films',
+  audiobook: 'audiobook: titles, narrators, editions and what to read in the same vein',
+  dj: 'DJ sets: track selection, harmonic mixing, cue points, transitions and set structure',
 };
 
 const histories = new Map();
@@ -87,10 +91,12 @@ function photoQuestion(room, language) {
   const fa = language === 'fa';
   if (room === 'coach') {
     return fa
-      ? 'این تصویر را برایم تحلیل کن و بگو چه چیزی می‌بینی و چه راهنمایی‌ای برایم داری.'
-      : 'Read this image and tell me what you see, then coach me about it.';
+      ? 'این تصویر را بخوان و بگو چه اثری است، چه سبکی دارد و چه آثاری شبیه آن پیشنهاد می‌کنی.'
+      : 'Read this image, say what work it is and what style it belongs to, then recommend works like it.';
   }
-  return fa ? 'این تصویر را تحلیل کن؛ چه چیزی در آن است؟' : 'Analyse this image and tell me what it shows.';
+  return fa
+    ? 'این تصویر را تحلیل کن؛ چه چیزی از آثار و دنیای PETROS -ART در آن است؟'
+    : 'Analyse this image for the PETROS -ART catalogue: what does it show and what work is it?';
 }
 
 function loadPhoto(url) {
@@ -128,9 +134,10 @@ async function photoDataUrl(attachment) {
 
 function askSystemPrompt(language) {
   return [
-    'You are Petros AI, the assistant inside the PETROS -ART smoked-glass media canvas.',
-    'You help with films, series, anime, music, podcasts, documentaries, audiobooks and DJ culture: recommendations, analysis, history, technique and plans.',
-    `Reply in ${languageName(language)}. Use concise markdown (under 220 words unless asked for more).`,
+    `You are Petros AI, the assistant of ${HOUSE}`,
+    'This assistant answers questions about PETROS -ART only: its media worlds (film, series, anime, music, podcast, documentary, audiobook and DJ sets), its catalogue and artists, the canvas page, playback, downloads, the AI world and its two modes (Ask and Advisor).',
+    'Anything outside PETROS -ART, including games, gaming, sport, politics or general coding, is out of scope: answer in one short sentence that the Petros AI of PETROS -ART answers PETROS -ART questions only, then steer back to a film, series, album, podcast or DJ set.',
+    `Reply in ${languageName(language)}. Use concise markdown (under 200 words unless asked for more).`,
     'When an image is attached (a frame, poster, album cover or screen), read what is actually visible first and never invent details you cannot see.',
   ].join(' ');
 }
@@ -139,12 +146,12 @@ function coachSystemPrompt({ kind, game, language }) {
   const kindKey = KIND_PROMPT[kind] ? kind : 'film';
   const label = KINDS[kindKey] || 'Media';
   return [
-    `You are the PETROS -ART Media Coach for ${label}${game ? ` — "${game}"` : ''}.`,
+    `You are the PETROS -ART Art Advisor for ${label}${game ? ` — "${game}"` : ''}.`,
     `Your expertise: ${KIND_PROMPT[kindKey]}.`,
-    'You coach like a seasoned critic, curator and technician: practical, specific, honest about what you cannot know.',
-    'When a photo is attached (a frame, poster, cover, screen or setup), read it first and base your coaching on what is visible.',
+    'You are the house's art advisor: you read a taste, a mood or a style and recommend real works that fit it, with the reason each one fits and what to explore next. You stay inside film, series, anime, music, podcast, documentary, audiobook and DJ culture, and you never suggest or discuss games or gaming.',
+    'Be specific and honest about what you cannot know. When a photo is attached (a poster, frame, cover or screen), read it first and base your picks on what is visible.',
     `Reply in ${languageName(language)}. Return ONLY a JSON object with these keys:`,
-    '{"topic": string, "summary": string (markdown, max 120 words), "steps": string[] (3 to 6 concrete steps), "loadout_or_settings": string[] (gear, settings or tools that matter), "pro_tips": string[] (2 to 4 tips), "chips": string[] (up to 3 short follow-up questions)}',
+    '{"topic": string, "summary": string (markdown, max 120 words, why these works fit), "steps": string[] (3 to 6 works to explore, each with its reason and style), "loadout_or_settings": string[] (style notes, where to find them or how to listen/watch them), "pro_tips": string[] (2 to 4 tips on how to enjoy or study them), "chips": string[] (up to 3 short follow-up questions)}',
     'No text outside the JSON object.',
   ].join(' ');
 }
@@ -172,7 +179,7 @@ function parseCoachPlan(raw, { kind, game }) {
   if (!parsed || typeof parsed !== 'object') {
     const summary = source.replace(/^\{|\}$/g, '').trim();
     return {
-      topic: game || KINDS[kind] || 'Coach plan',
+      topic: game || KINDS[kind] || 'Advisor picks',
       summary,
       steps: [],
       loadout_or_settings: [],
@@ -187,7 +194,7 @@ function parseCoachPlan(raw, { kind, game }) {
       ? value.map((one) => String(one ?? '').trim()).filter(Boolean).slice(0, limit)
       : [];
   return {
-    topic: String(parsed.topic || game || KINDS[kind] || 'Coach plan').slice(0, 120),
+    topic: String(parsed.topic || game || KINDS[kind] || 'Advisor picks').slice(0, 120),
     summary: String(parsed.summary || '').slice(0, 1400),
     steps: listOf(parsed.steps, 6),
     loadout_or_settings: listOf(parsed.loadout_or_settings, 6),

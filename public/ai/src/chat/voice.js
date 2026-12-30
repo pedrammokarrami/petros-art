@@ -1,6 +1,6 @@
 // The voice service: a recording goes out, the words that were said come back.
 //
-// Aigameria's own /api/v1/voice is not part of the Petros AI API, so the
+// The PETROS -ART voice endpoint is not part of the Petros AI API, so the
 // recording is sent to the Petros chat completions endpoint as an OpenAI
 // `input_audio` content part and the transcript comes back as text. If the
 // provider behind petros-auto cannot read audio the answer is simply empty or

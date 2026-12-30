@@ -1,9 +1,9 @@
-// The coach's voice: its answer is said aloud, in the voice and the tone of the
-// game's genre, in the answer's own language.
+// The advisor's voice: its answer is said aloud, in the answer's own language.
 //
-// The coach's own API reads the words with the keyless voice (audio/mpeg), and
-// the phone only lets sound start after a tap: the audio is unlocked on the
-// first touch and played on the same context, so the answer is really heard.
+// The PETROS -ART voice service reads the words (audio/mpeg) when a page names
+// one, and the phone only lets sound start after a tap: the audio is unlocked
+// on the first touch and played on the same context, so the answer is really
+// heard. Without that service the device's own voice reads the answer.
 let current = null;
 let currentAudio = null;
 let audioContext = null;

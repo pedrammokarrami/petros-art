@@ -35,17 +35,18 @@ const lensGameInput = document.getElementById('lensGame');
 const lensTabs = Array.from(document.querySelectorAll('.lens-tab'));
 const kindChips = Array.from(document.querySelectorAll('.kind-chip'));
 
-// ---------------------------------------------------------------- the rooms
-// One core, two rooms. Ask is the glass core and the open conversation; Coach
-// is the same core cut into crystal, with the game of the coaching room. Both
-// addresses (/ai/ and /coach/) open this one page.
+// ----------------------------------------------------------------- the modes
+// One core, two modes. Ask is the glass core and answers PETROS -ART
+// questions; Advisor is the same core cut into crystal and recommends works in
+// the style the visitor names. Both addresses (/ai/ and /coach/) open this one
+// page.
 
-const LENS_KEY = 'aigameria.core.lens';
-const GAME_KEY = 'aigameria.core.game';
-const KIND_KEY = 'aigameria.core.kind';
+const LENS_KEY = 'petros-art.core.mode';
+const GAME_KEY = 'petros-art.core.title';
+const KIND_KEY = 'petros-art.core.kind';
 
-// The media types the Media Coach coaches (Scenario 2): film, series, anime,
-// music, podcast, documentary, audiobook and DJ sets.
+// The media types the PETROS -ART Art Advisor recommends (the Advisor mode):
+// film, series, anime, music, podcast, documentary, audiobook and DJ sets.
 const COACH_KINDS = ['film', 'series', 'anime', 'music', 'podcast', 'documentary', 'audiobook', 'dj'];
 const KIND_LABELS = {
   film: 'Film',
@@ -88,7 +89,7 @@ function addressLens() {
 
 function addressGame() {
   const params = new URLSearchParams(location.search);
-  return String(params.get('name') || params.get('game') || '').trim().slice(0, 80);
+  return String(params.get('title') || params.get('name') || '').trim().slice(0, 80);
 }
 
 const lens = {
@@ -98,8 +99,8 @@ const lens = {
 };
 
 const state = new AIAnimationState();
-// The chat talks to the Aigameria backend's bot (POST /api/v1/ask) unless the
-// host page has set an API of its own.
+// The chat talks to the Petros AI API of PETROS -ART unless the host page has
+// set an API of its own.
 connectBackend();
 const chat = new ChatClient();
 
@@ -158,7 +159,7 @@ function boot() {
       morph.update(dt, { speechLevel: 0 });
       const working = state.current === AIState.THINKING || state.current === AIState.PROCESSING;
       scene.setEngineSpin(working);
-      // The marks are only a thing the idle ask core does; the coach's crystal
+      // The marks are only a thing the idle ask core does; the advisor's crystal
       // is never turned into a logo.
       if (morph.mode !== 'core' || mic || working || lens.current === 'coach') logoCycle.hold();
       logoCycle.update(dt);
@@ -386,22 +387,22 @@ function buildCoachIntro(item) {
   const turn = el('div', 'turn assistant coach-card');
   const card = el('div', 'coach-card-body');
   const head = el('div', 'coach-card-head');
-  head.appendChild(el('span', 'coach-card-kicker', 'PETROS -ART Media Coach'));
+  head.appendChild(el('span', 'coach-card-kicker', 'PETROS -ART Art Advisor'));
   head.appendChild(el('span', 'coach-pill', lens.game ? `${kindLabel(lens.kind)} · ${lens.game}` : kindLabel(lens.kind)));
   card.appendChild(head);
-  card.appendChild(el('h3', 'coach-title', 'What are we working on?'));
+  card.appendChild(el('h3', 'coach-title', 'What would you like to watch or hear?'));
   card.appendChild(
     el(
       'p',
       'coach-summary',
-      'Name the film, series, anime, song, podcast, documentary, audiobook or DJ set in the room badge above, or just ask. Your media coach reads your photo, finds the exact steps, settings and tips, answers with its voice, and turns them into a plan you can tick off here.',
+      'Name a film, series, anime, song, podcast, documentary, audiobook or DJ set in the mode badge above, or just describe the style you are after. Your PETROS -ART Art Advisor reads your photo, suggests works that fit, and turns them into a list you can tick off here.',
     ),
   );
   const chips = el('div', 'coach-chips');
   const prompts = item.prompts || [
-    'A watch plan for tonight',
-    'Analyse this scene or cover',
-    'Gear and settings for a DJ set',
+    'A film in this style for tonight',
+    'Analyse this poster or cover',
+    'Music that fits my mood',
   ];
   prompts.forEach((prompt) => {
     const chip = el('button', 'coach-chip', prompt);
@@ -423,12 +424,12 @@ function buildCoachPlan(item) {
   const card = el('div', 'coach-card-body');
   const s = item.structured || {};
   const head = el('div', 'coach-card-head');
-  head.appendChild(el('span', 'coach-card-kicker', 'PETROS -ART Media Coach'));
+  head.appendChild(el('span', 'coach-card-kicker', 'PETROS -ART Art Advisor'));
   head.appendChild(el('span', 'coach-pill', String(s.game || lens.game || kindLabel(lens.kind))));
   if (item.language) head.appendChild(el('span', 'coach-pill', languageName(item.language)));
   card.appendChild(head);
 
-  const title = String(s.topic || '').trim() || 'Coach plan';
+  const title = String(s.topic || '').trim() || 'Advisor notes';
   card.appendChild(el('h3', 'coach-title', title));
 
   if (s.summary) {
@@ -445,7 +446,7 @@ function buildCoachPlan(item) {
     const label = el('p', 'coach-section-label', '');
     const paintLabel = () => {
       const done = item.done.filter(Boolean).length;
-      label.textContent = `Steps · ${done} of ${item.steps.length} done`;
+      label.textContent = `Works · ${done} of ${item.steps.length} checked`;
     };
     paintLabel();
     card.appendChild(label);
@@ -477,7 +478,7 @@ function buildCoachPlan(item) {
     ? s.loadout_or_settings.filter((one) => String(one || '').trim())
     : [];
   if (settings.length) {
-    card.appendChild(el('p', 'coach-section-label', 'Settings and gear'));
+    card.appendChild(el('p', 'coach-section-label', 'Style notes'));
     const list = el('ul', 'coach-list');
     settings.forEach((one) => {
       const li = el('li');
@@ -489,7 +490,7 @@ function buildCoachPlan(item) {
 
   const tips = Array.isArray(s.pro_tips) ? s.pro_tips.filter((one) => String(one || '').trim()) : [];
   if (tips.length) {
-    card.appendChild(el('p', 'coach-section-label', 'Pro tips'));
+    card.appendChild(el('p', 'coach-section-label', 'Tips'));
     const list = el('ul', 'coach-list');
     tips.forEach((one) => {
       const li = el('li');
@@ -634,7 +635,7 @@ chat.on('response', async (response) => {
   // A page that carries the game-mark handle shows the company of the game the
   // answer is about; a page without it keeps its own core.
   const namedGame = response.structured?.game || (room === 'coach' ? lens.game : '');
-  if (namedGame) window.AigameriaLogo?.showGame?.(namedGame);
+  if (namedGame) window.PetrosLogo?.showTitle?.(namedGame);
   if (response.media) {
     if (response.text) addTurnFor(room, 'assistant', response.text);
     captionEl.textContent = '';
@@ -718,8 +719,8 @@ async function sendMessage() {
   addTurnFor(room, 'user', said);
   clearAttachments();
   requestLens = room;
-  // The coach room tells the backend which game it is coaching; the answer
-  // comes in the language the question was written in. Ask sends only the
+  // The Advisor mode tells the backend which kind of work and title it is
+  // advising on; the answer comes in the language the question was written in. Ask sends only the
   // question, as before.
   const context = room === 'coach' ? { room: 'coach', game: lens.game || undefined, kind: lens.kind } : { room: 'ask' };
   chat.send({ text, attachments: sent, context });
@@ -818,7 +819,7 @@ function renderAttachments() {
 // itself, so every language is answered. Tap once to speak, again to stop.
 const VOICE_URL = (() => {
   const named = String(window.AIGAMERIA_VOICE_URL || '').replace(/\/$/, '');
-  return named || `${backendBase()}/aigameria-ai`;
+  return named || `${backendBase()}/petros-art-ai`;
 })();
 const SpeechClass = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
@@ -834,7 +835,7 @@ if (VOICE_URL || SpeechClass) {
 // names with window.AIGAMERIA_SPEECH_LANG, the one the last message was written
 // in, or Persian, which is the language the coach answers in. The phone's own
 // language is no help here: a phone that is set to English is used in Persian.
-const SPEECH_KEY = 'aigameria.speech.lang';
+const SPEECH_KEY = 'petros-art.speech.lang';
 // What the recogniser wrote is never taken as the language this page is used
 // in: a Persian sentence a recogniser heard as English would lock it to English.
 let heardBySpeech = false;
@@ -1360,7 +1361,7 @@ state.subscribe((event) => {
 
 function lensLabel() {
   if (lens.current !== 'coach') return 'Ask';
-  return lens.game ? `Coach · ${lens.game}` : 'Coach';
+  return lens.game ? `Advisor · ${lens.game}` : 'Advisor';
 }
 
 function coreUrl() {
@@ -1375,7 +1376,7 @@ function lensUrl() {
   const params = new URLSearchParams();
   params.set('lens', 'coach');
   if (lens.game) {
-    params.set('game', lens.game);
+    params.set('title', lens.game);
     params.set('name', lens.game);
   }
   return `${base}?${params.toString()}`;
@@ -1394,8 +1395,8 @@ function pushLensUrl() {
 function syncLensUI() {
   document.body.dataset.lens = lens.current;
   if (lensBadgeLabel) lensBadgeLabel.textContent = lensLabel();
-  lensBadge?.setAttribute('aria-label', `Room: ${lensLabel()}. Change the room`);
-  textEl.placeholder = lens.current === 'coach' ? 'Talk to your media coach…' : 'Message Petros AI…';
+  lensBadge?.setAttribute('aria-label', `Mode: ${lensLabel()}. Change the mode`);
+  textEl.placeholder = lens.current === 'coach' ? 'Ask the Art Advisor…' : 'Message Petros AI…';
   lensTabs.forEach((button) => {
     button.setAttribute('aria-pressed', button.dataset.lens === lens.current ? 'true' : 'false');
   });
@@ -1500,7 +1501,7 @@ lensGameInput?.addEventListener('input', () => {
   lens.game = value;
   rememberValue(GAME_KEY, value);
   if (lensBadgeLabel) lensBadgeLabel.textContent = lensLabel();
-  lensBadge?.setAttribute('aria-label', `Room: ${lensLabel()}. Change the room`);
+  lensBadge?.setAttribute('aria-label', `Mode: ${lensLabel()}. Change the mode`);
 });
 lensGameInput?.addEventListener('change', () => {
   setLens(lens.current, { game: lensGameInput.value, push: lens.current === 'coach' });

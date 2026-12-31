@@ -87,7 +87,7 @@ export function AiSearchPanel({
     else setVideo(dedupe(quick.video));
     if (result.audio.length) setAudio(dedupe(result.audio));
     else setAudio(dedupe(quick.audio));
-    setOffline(!result.video.length && !result.audio.length && !(quick.video.length || quick.audio.length));
+    setOffline(!result.video.length && !result.audio.length);
     setLoading(false);
     // The best pick's player is prepared while the visitor reads the list.
     const bestWork = result.video[0] || result.audio[0] || quick.video[0] || quick.audio[0];

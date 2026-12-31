@@ -159,11 +159,11 @@ export async function homePicks(prompt: string, count = 6): Promise<CompanionRep
   const want = Math.max(1, Math.min(12, Math.round(count)));
   const system = [
     'You pick works for a reader of PETROS -ART, a cultural media encyclopedia.',
-    `Reply with ONLY a JSON object: {"text": string, "works": [item]} — exactly ${want} different works, the best first.`,
+    `Reply with ONLY a JSON object: {"text": string, "works": [item]} — the works list must hold ${want} different works, never fewer, the best first.`,
     'item = {"title":string,"type":"film|series|anime|documentary|music|album|track|podcast|audiobook|dj","year":number,"genre":string,"source":"youtube|archive|tubi|soundcloud|bandcamp|librivox|vimeo|dailymotion|fma","reason":string}',
     'The text is one short English sentence; every reason is one short English sentence saying why it fits this moment. No links, nothing outside the JSON.',
   ].join(' ');
-  const raw = await askPetros(system, said, want >= 8 ? 1300 : 800);
+  const raw = await askPetros(system, said, want >= 8 ? 1400 : 800);
   const parsed = jsonOf(raw);
   return {
     text: String(parsed?.text ?? '').trim(),

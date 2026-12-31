@@ -552,19 +552,23 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
     });
 
   try {
-    // The second attempt only starts when the first is taking long, so the API
-    // is not asked twice for a search that answers at once.
-    const delayed = (): Promise<SearchResult> =>
+    // A second and a third attempt start while the first is still thinking, so
+    // a slow or unusable answer never leaves the visitor with nothing.
+    const later = (waitMs: number, temperature: number, maxTokens: number): Promise<SearchResult> =>
       new Promise((resolve, reject) => {
         window.setTimeout(() => {
           if (signal?.aborted) {
             reject(new Error('aborted'));
             return;
           }
-          ask(0.15, 900).then(resolve, reject);
-        }, 7000);
+          ask(temperature, maxTokens).then(resolve, reject);
+        }, waitMs);
       });
-    const result = await firstOf([ask(0.35, 1200), delayed()]);
+    const result = await firstOf([
+      ask(0.35, 1200),
+      later(5000, 0.55, 1000),
+      later(9000, 0.2, 900),
+    ]);
     if (!result) return { video: [], audio: [], offline: true };
     rememberSearch(said);
     writeSearchCache(said, result);

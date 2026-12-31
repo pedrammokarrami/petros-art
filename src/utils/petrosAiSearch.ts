@@ -15,6 +15,8 @@ const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const TIMEOUT_MS = 20000;
 const TASTE_KEY = 'petros-art.taste';
+const HISTORY_KEY = 'petros-art.history';
+const PERSONALISE_KEY = 'petros-art.personalise';
 const MAX_PER_KIND = 8;
 
 export interface WorkFact {
@@ -112,7 +114,24 @@ function kindOf(rawKind: string, rawType: string): WorkKind {
 
 // The visitor's taste: what they opened and what they searched for. It travels
 // with every request so the AI tunes its picks to this person, not to nobody.
+export function personalisationOn(): boolean {
+  try {
+    return localStorage.getItem(PERSONALISE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function setPersonalisation(on: boolean): void {
+  try {
+    localStorage.setItem(PERSONALISE_KEY, on ? 'on' : 'off');
+  } catch {
+    /* a private page keeps the choice for this visit only */
+  }
+}
+
 export function readTaste(): Taste {
+  if (!personalisationOn()) return { kinds: [], titles: [], searches: [] };
   try {
     const raw = localStorage.getItem(TASTE_KEY);
     if (!raw) return { kinds: [], titles: [], searches: [] };
@@ -147,6 +166,111 @@ export function rememberSearch(query: string): void {
 export function rememberPick(work: WorkItem): void {
   remember('kinds', work.typeLabel);
   remember('titles', work.title);
+  recordHistory(work);
+}
+
+export interface HistoryEntry {
+  title: string;
+  type: string;
+  kind: WorkKind;
+  genre: string;
+  at: number;
+}
+
+export function recordHistory(work: WorkItem): void {
+  try {
+    const list = readHistory().filter((one) => one.title !== work.title);
+    const entry: HistoryEntry = {
+      title: work.title,
+      type: work.typeLabel,
+      kind: work.kind,
+      genre: work.genre,
+      at: Date.now(),
+    };
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...list].slice(0, 60)));
+  } catch {
+    /* a private page keeps the history for this visit only */
+  }
+}
+
+export function readHistory(): HistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as HistoryEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function clearHistory(): void {
+  try {
+    localStorage.removeItem(HISTORY_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** Turns one work of an AI answer into a real card of the app. */
+export function toWorkItem(raw: Record<string, unknown>, kind: WorkKind, index = 0): WorkItem | null {
+  return buildWork(raw, kind, index);
+}
+
+// ---------------------------------------------------------- Art DNA: progress
+// The second a work stopped at, so the visitor can pick it up again.
+
+const PROGRESS_KEY = 'petros-art.progress';
+
+export interface ProgressEntry {
+  id: string;
+  title: string;
+  type: string;
+  positionSec: number;
+  durationSec: number;
+  at: number;
+}
+
+export function saveProgress(
+  id: string,
+  title: string,
+  type: string,
+  positionSec: number,
+  durationSec: number
+): void {
+  try {
+    const list = readProgress().filter((one) => one.id !== id);
+    const entry: ProgressEntry = {
+      id,
+      title,
+      type,
+      positionSec: Math.max(0, Math.floor(positionSec)),
+      durationSec: Math.max(0, Math.floor(durationSec)),
+      at: Date.now(),
+    };
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify([entry, ...list].slice(0, 40)));
+  } catch {
+    /* a private page keeps the position for this visit only */
+  }
+}
+
+export function readProgress(): ProgressEntry[] {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ProgressEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function clearProgress(): void {
+  try {
+    localStorage.removeItem(PROGRESS_KEY);
+  } catch {
+    /* nothing to clear */
+  }
 }
 
 function sourceOrDefault(sourceId: string, kind: WorkKind) {

@@ -14,9 +14,22 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { PlayableStream, findArchiveItem, findStreams } from '../utils/archivePlay';
+import { saveProgress } from '../utils/petrosAiSearch';
 import { SUBTITLE_LANGUAGES, languageByCode } from '../data/subtitleLanguages';
-import { Cue, subtitlesFor } from '../utils/subtitles';
+import {
+  Cue,
+  DEFAULT_SUBTITLE_STYLE,
+  SubtitleStyle,
+  explainLine,
+  parseCaptions,
+  readSubtitleStyle,
+  saveCues,
+  saveSubtitleStyle,
+  subtitlesFor,
+} from '../utils/subtitles';
 import { atmosphereFor, factOrderFor, layoutFor, layoutTitle, WorkLayout } from '../utils/workAtmosphere';
+import { ArtConnections } from './ArtConnections';
+import { PetrosCompanion } from './PetrosCompanion';
 import { WorkItem, rememberPick } from '../utils/petrosAiSearch';
 
 const WAVE_COUNT = 44;
@@ -106,10 +119,6 @@ export function WorkDetailPage({
   const hasRate = layout === 'podcast' || layout === 'audiobook';
   const [rate, setRate] = useState(1);
   const [looping, setLooping] = useState(false);
-  const [askOpen, setAskOpen] = useState(false);
-  const [askText, setAskText] = useState('');
-  const [askAnswer, setAskAnswer] = useState('');
-  const [askBusy, setAskBusy] = useState(false);
   const [queue, setQueue] = useState<PlayableStream[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -122,8 +131,14 @@ export function WorkDetailPage({
   const [subOn, setSubOn] = useState(false);
   const [subLang, setSubLang] = useState('fa');
   const [subCues, setSubCues] = useState<Cue[]>([]);
+  const [subCues2, setSubCues2] = useState<Cue[]>([]);
+  const [subSource, setSubSource] = useState<Cue[]>([]);
+  const [subStyle, setSubStyle] = useState<SubtitleStyle>(DEFAULT_SUBTITLE_STYLE);
+  const [subExplain, setSubExplain] = useState('');
+  const [subNote, setSubNote] = useState('');
   const [subStatus, setSubStatus] = useState('');
   const [subLoading, setSubLoading] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
   const shelfRef = useRef<HTMLDivElement>(null);
   const stream = queue[index] || null;
@@ -141,10 +156,19 @@ export function WorkDetailPage({
     setDuration(0);
     setNotice('');
     setSubCues([]);
+    setSubCues2([]);
+    setSubSource([]);
+    setSubExplain('');
+    setSubNote('');
     setSubOn(false);
     setSubOpen(false);
     setSubStatus('');
   }, [work.id]);
+
+  // The studio settings live on the device and come back with the app.
+  useEffect(() => {
+    setSubStyle(readSubtitleStyle());
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -238,43 +262,62 @@ export function WorkDetailPage({
   // Subtitles: the captions of the work are taken from the Archive item, then
   // translated by the Petros AI into the language picked, and kept on the
   // device so the same work opens with them again with no network.
+  const ensureIdentifier = async (): Promise<string> => {
+    if (stream?.identifier) return stream.identifier;
+    const item = await findArchiveItem(work.title, work.kind === 'video');
+    return item?.identifier || '';
+  };
+
+  const loadForLanguage = async (code: string, target: 'main' | 'second'): Promise<boolean> => {
+    const identifier = await ensureIdentifier();
+    if (!identifier) {
+      setSubStatus('No subtitle source was found for this work.');
+      return false;
+    }
+    const language = languageByCode(code) || SUBTITLE_LANGUAGES[0];
+    const { cues, fromMemory } = await subtitlesFor(
+      work.id,
+      identifier,
+      language,
+      (done, total) => {
+        if (done < total) setSubStatus(`Translating subtitles into ${language.name}… ${done}/${total}`);
+      },
+      work.title
+    );
+    if (!cues.length) {
+      setSubStatus('This work has no caption file to translate.');
+      return false;
+    }
+    if (target === 'main') setSubCues(cues);
+    else setSubCues2(cues);
+    setSubStatus(
+      fromMemory
+        ? `Subtitles ready from this device — ${language.name}.`
+        : `Subtitles ready in ${language.name}, kept on this device.`
+    );
+    return true;
+  };
+
+  const updateStyle = (patch: Partial<SubtitleStyle>) => {
+    setSubStyle((value) => {
+      const next = { ...value, ...patch };
+      saveSubtitleStyle(next);
+      return next;
+    });
+  };
+
   const prepareSubtitles = async (code: string) => {
     setSubLang(code);
     setSubLoading(true);
     setSubStatus('Finding subtitles for this work…');
+    setSubExplain('');
     try {
-      let identifier = stream?.identifier || '';
-      if (!identifier) {
-        const item = await findArchiveItem(work.title, work.kind === 'video');
-        identifier = item?.identifier || '';
-      }
-      if (!identifier) {
+      const ok = await loadForLanguage(code, 'main');
+      if (!ok) {
         setSubCues([]);
-        setSubStatus('No subtitle source was found for this work.');
         return;
       }
-      const language = languageByCode(code) || SUBTITLE_LANGUAGES[0];
-      const { cues, fromMemory } = await subtitlesFor(
-        work.id,
-        identifier,
-        language,
-        (done, total) => {
-          if (done < total) setSubStatus(`Translating subtitles into ${language.name}… ${done}/${total}`);
-        },
-        work.title
-      );
-      if (!cues.length) {
-        setSubCues([]);
-        setSubStatus('This work has no caption file to translate.');
-        return;
-      }
-      setSubCues(cues);
       setSubOn(true);
-      setSubStatus(
-        fromMemory
-          ? `Subtitles ready from this device — ${language.name}.`
-          : `Subtitles ready in ${language.name}, kept on this device.`
-      );
       // Subtitles follow the direct player; an embed cannot be overlapped.
       if (stream && stream.media === 'embed') {
         const direct = queue.findIndex((one, i) => i > index && one.media !== 'embed');
@@ -287,49 +330,66 @@ export function WorkDetailPage({
     }
   };
 
-  // Ask Petros AI about this work, from the work's own page.
-  const askAbout = async () => {
-    const said = askText.trim();
-    if (!said || askBusy) return;
-    setAskBusy(true);
-    setAskAnswer('');
+  const prepareSecond = async (code: string) => {
+    updateStyle({ secondLang: code, dual: code !== 'off' });
+    if (code === 'off') {
+      setSubCues2([]);
+      return;
+    }
+    setSubLoading(true);
+    setSubStatus('Preparing the second language…');
     try {
-      const response = await fetch('https://aipetros.xyz/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: 'petros-auto',
-          temperature: 0.5,
-          max_tokens: 420,
-          stream: false,
-          messages: [
-            {
-              role: 'system',
-              content: [
-                'You are the companion of PETROS -ART, a cultural media encyclopedia.',
-                `The reader is on the page of "${work.title}" (${work.typeLabel}, ${
-                  work.year || 'year unknown'
-                }${work.genre ? `, ${work.genre}` : ''}). ${work.synopsis || ''}`,
-                'Answer about this work only, in English, in under 110 words, without spoiling later events unless asked.',
-              ].join(' '),
-            },
-            { role: 'user', content: said },
-          ],
-        }),
-      });
-      const body = await response.json();
-      const text = String(body?.choices?.[0]?.message?.content || '').trim();
-      setAskAnswer(text || 'Petros AI gave no answer this time.');
-    } catch {
-      setAskAnswer('Petros AI could not be reached.');
+      await loadForLanguage(code, 'second');
     } finally {
-      setAskBusy(false);
+      setSubLoading(false);
     }
   };
 
+  const importCaptions = async (file: File) => {
+    try {
+      const text = await file.text();
+      const cues = parseCaptions(text);
+      if (!cues.length) {
+        setSubNote('That file held no timed lines.');
+        return;
+      }
+      saveCues(work.id, 'source', cues);
+      setSubSource(cues);
+      setSubCues(cues);
+      setSubOn(true);
+      setSubNote(`Loaded ${cues.length} lines from ${file.name} (original language).`);
+    } catch {
+      setSubNote('That caption file could not be read.');
+    }
+  };
+
+  const explainCue = async (cue: Cue) => {
+    setSubExplain('…');
+    const answer = await explainLine(cue.translated || cue.text, subLang);
+    setSubExplain(answer || 'Petros AI could not explain this line.');
+  };
+
+  const cueTime = current - subStyle.delaySec;
+  // The position is remembered on the device, so the work can be picked up again.
+  useEffect(() => {
+    if (!playing || current < 5) return;
+    const timer = window.setTimeout(() => {
+      saveProgress(work.id, work.title, work.typeLabel, current, duration || 0);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [playing, current, duration, work.id, work.title, work.typeLabel]);
+
   const liveCue = subOn
-    ? subCues.find((cue) => current >= cue.start && current <= cue.end) || null
+    ? subCues.find((cue) => cueTime >= cue.start && cueTime <= cue.end) || null
     : null;
+  const liveSource =
+    subOn && subStyle.dual
+      ? subSource.find((cue) => cueTime >= cue.start && cueTime <= cue.end) || null
+      : null;
+  const liveCue2 =
+    subOn && subStyle.dual && subCues2.length
+      ? subCues2.find((cue) => cueTime >= cue.start && cueTime <= cue.end) || null
+      : null;
 
   const scrollShelf = (direction: 1 | -1) => {
     const node = shelfRef.current;
@@ -433,9 +493,17 @@ export function WorkDetailPage({
             ) : null}
 
             {liveCue ? (
-              <div className="gd-subs" aria-live="polite">
-                {liveCue.translated || liveCue.text}
-              </div>
+              <button
+                type="button"
+                className={`gd-subs is-${subStyle.position} bg-${subStyle.background} size-${subStyle.size}`}
+                style={{ color: subStyle.colour }}
+                onClick={() => void explainCue(liveCue)}
+                aria-label="Explain this subtitle line"
+              >
+                {subStyle.dual && liveSource ? <span className="gd-subs-orig">{liveSource.text}</span> : null}
+                <span>{liveCue.translated || liveCue.text}</span>
+                {subStyle.dual && liveCue2 ? <span className="gd-subs-second">{liveCue2.translated || liveCue2.text}</span> : null}
+              </button>
             ) : null}
 
             <span className="gd-frame-tag">{work.typeLabel}</span>
@@ -527,6 +595,120 @@ export function WorkDetailPage({
                   Captions come from the work's Archive record and are translated by Petros AI into the
                   language you pick; every language is kept on this device.
                 </p>
+
+                {/* Petros Vision: two languages, size, colour, background, position, delay */}
+                <div className="gd-studio">
+                  <div className="gd-studio-row">
+                    <span className="gd-studio-label">Second language</span>
+                    <select
+                      className="gd-rate"
+                      value={subStyle.secondLang}
+                      aria-label="Second subtitle language"
+                      onChange={(event) => void prepareSecond(event.target.value)}
+                    >
+                      <option value="off">Off</option>
+                      {SUBTITLE_LANGUAGES.map((language) => (
+                        <option key={language.code} value={language.code}>
+                          {language.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="gd-studio-row">
+                    <span className="gd-studio-label">Size</span>
+                    {(['sm', 'md', 'lg'] as const).map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        className={`gd-chip ${subStyle.size === size ? 'is-on' : ''}`}
+                        onClick={() => updateStyle({ size })}
+                        aria-pressed={subStyle.size === size}
+                      >
+                        {size === 'sm' ? 'A' : size === 'md' ? 'A' : 'A'}
+                      </button>
+                    ))}
+                    <span className="gd-studio-label">Position</span>
+                    {(['top', 'middle', 'bottom'] as const).map((position) => (
+                      <button
+                        key={position}
+                        type="button"
+                        className={`gd-chip ${subStyle.position === position ? 'is-on' : ''}`}
+                        onClick={() => updateStyle({ position })}
+                        aria-pressed={subStyle.position === position}
+                      >
+                        {position}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="gd-studio-row">
+                    <span className="gd-studio-label">Colour</span>
+                    {['#ffffff', '#f5d09c', '#8fd0e0', '#ffd166', '#ff8a8a'].map((colour) => (
+                      <button
+                        key={colour}
+                        type="button"
+                        className={`gd-swatch ${subStyle.colour === colour ? 'is-on' : ''}`}
+                        style={{ background: colour }}
+                        onClick={() => updateStyle({ colour })}
+                        aria-label={`Subtitle colour ${colour}`}
+                      />
+                    ))}
+                    <span className="gd-studio-label">Behind</span>
+                    {(['none', 'shade', 'box'] as const).map((background) => (
+                      <button
+                        key={background}
+                        type="button"
+                        className={`gd-chip ${subStyle.background === background ? 'is-on' : ''}`}
+                        onClick={() => updateStyle({ background })}
+                        aria-pressed={subStyle.background === background}
+                      >
+                        {background}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="gd-studio-row">
+                    <span className="gd-studio-label">Timing</span>
+                    <button
+                      type="button"
+                      className="gd-chip"
+                      onClick={() => updateStyle({ delaySec: Math.round((subStyle.delaySec - 0.5) * 10) / 10 })}
+                    >
+                      −0.5s
+                    </button>
+                    <span className="gd-chip is-on" aria-live="polite">
+                      {subStyle.delaySec > 0 ? '+' : ''}
+                      {subStyle.delaySec}s
+                    </span>
+                    <button
+                      type="button"
+                      className="gd-chip"
+                      onClick={() => updateStyle({ delaySec: Math.round((subStyle.delaySec + 0.5) * 10) / 10 })}
+                    >
+                      +0.5s
+                    </button>
+                    <button
+                      type="button"
+                      className="gd-chip"
+                      onClick={() => fileRef.current?.click()}
+                    >
+                      Import .srt
+                    </button>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept=".srt,.vtt,text/vtt"
+                      hidden
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void importCaptions(file);
+                        event.target.value = '';
+                      }}
+                    />
+                  </div>
+                </div>
+
                 {subLoading ? (
                   <p className="gd-notice flex items-center gap-2">
                     <span className="gd-spin" aria-hidden="true" />
@@ -534,6 +716,13 @@ export function WorkDetailPage({
                   </p>
                 ) : subStatus ? (
                   <p className="gd-notice">{subStatus}</p>
+                ) : null}
+                {subNote ? <p className="gd-notice">{subNote}</p> : null}
+                {subExplain ? (
+                  <p className="gd-ask-answer">
+                    <span className="text-[10.5px] text-[#8e99a8] block">Petros AI on that line</span>
+                    {subExplain}
+                  </p>
                 ) : null}
               </div>
             ) : null}
@@ -689,42 +878,9 @@ export function WorkDetailPage({
                   Episodes &amp; watch order
                 </button>
               ) : null}
-              <button
-                type="button"
-                className="gd-action"
-                onClick={() => setAskOpen((value) => !value)}
-                aria-expanded={askOpen}
-              >
-                Ask about this work
-              </button>
             </div>
 
-            {askOpen ? (
-              <div className="gd-ask">
-                <form
-                  className="gd-ask-row"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void askAbout();
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={askText}
-                    onChange={(event) => setAskText(event.target.value)}
-                    placeholder={`Ask about ${work.title}…`}
-                    className="gd-ask-input"
-                    aria-label="Ask about this work"
-                    autoComplete="off"
-                    enterKeyHint="send"
-                  />
-                  <button type="submit" className="gd-ask-go" disabled={askBusy}>
-                    {askBusy ? '…' : 'Ask'}
-                  </button>
-                </form>
-                {askAnswer ? <p className="gd-ask-answer">{askAnswer}</p> : null}
-              </div>
-            ) : null}
+            <PetrosCompanion work={work} positionSec={current} onOpen={onOpen} />
           </div>
         </section>
 
@@ -759,6 +915,8 @@ export function WorkDetailPage({
             </div>
           </section>
         ) : null}
+        {/* 4. Art connections */}
+        <ArtConnections work={work} onOpen={onOpen} onRelated={onRelated} />
       </div>
     </div>
   );

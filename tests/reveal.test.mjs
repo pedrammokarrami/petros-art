@@ -133,6 +133,38 @@ test('each kind of work keeps its own room and the search runs while typing', as
   assert.ok(css.includes('--gd-a') && css.includes('.gd-frame.is-cover'));
 });
 
+test('works are connected, the companion answers in cards, the subtitle studio and Art DNA live on the device', async () => {
+  const connections = await read('src/utils/artConnections.ts');
+  assert.ok(connections.includes('https://aipetros.xyz/v1'));
+  assert.ok(connections.includes('connectionsFor') && connections.includes('companionReply'));
+  assert.ok(connections.includes("'discover'") && connections.includes('companion'));
+  const acComponent = await read('src/components/ArtConnections.tsx');
+  for (const text of ['Art connections', 'Meet the creators', 'Music from this work', 'Behind the art']) {
+    assert.ok(acComponent.includes(text), `Art Connections is missing «${text}»`);
+  }
+  const companion = await read('src/components/PetrosCompanion.tsx');
+  for (const mode of ['Ask', 'Discover', 'Companion']) {
+    assert.ok(companion.includes(`label: '${mode}'`), `the companion has no ${mode} mode`);
+  }
+  const page = await read('src/components/WorkDetailPage.tsx');
+  assert.ok(page.includes('PetrosCompanion') && page.includes('ArtConnections'));
+  assert.ok(page.includes('readSubtitleStyle') && page.includes('saveSubtitleStyle'));
+  assert.ok(page.includes('explainCue') && page.includes('importCaptions'));
+  const subs = await read('src/utils/subtitles.ts');
+  assert.ok(subs.includes('export interface SubtitleStyle') && subs.includes('explainLine'));
+  assert.ok(subs.includes('savedSubtitleLanguages'));
+  const dna = await read('src/components/ArtDna.tsx');
+  for (const text of ['Personalise my picks', 'Half-finished', 'Your history', 'Subtitle languages kept']) {
+    assert.ok(dna.includes(text), `Art DNA is missing «${text}»`);
+  }
+  const search = await read('src/utils/petrosAiSearch.ts');
+  assert.ok(search.includes('setPersonalisation') && search.includes('saveProgress'));
+  const sheet = await read('src/components/PetrosContextSheet.tsx');
+  assert.ok(sheet.includes('ArtDna'));
+  const css = await read('src/index.css');
+  assert.ok(css.includes('.gd-studio') && css.includes('.ac-row') && css.includes('.gd-subs.is-top'));
+});
+
 test('the reveal timeline keeps the designed stagger windows', () => {
   const expected = {
     ambience: [0, 350],

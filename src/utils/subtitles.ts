@@ -148,6 +148,95 @@ export function rememberedLanguages(workId: string): string[] {
     .map((key) => key.slice(prefix.length));
 }
 
+/** Every subtitle language that is already saved on this device. */
+export function savedSubtitleLanguages(): string[] {
+  const languages = new Set<string>();
+  for (const key of Object.keys(readMemory())) {
+    const lang = key.split('::')[1];
+    if (lang && lang !== 'source') languages.add(lang);
+  }
+  return Array.from(languages);
+}
+
+// ------------------------------------------------------------ the style studio
+// How the subtitles look and where they sit, kept on the device like the cues.
+
+export interface SubtitleStyle {
+  size: 'sm' | 'md' | 'lg';
+  colour: string;
+  background: 'none' | 'shade' | 'box';
+  position: 'top' | 'middle' | 'bottom';
+  delaySec: number;
+  dual: boolean;
+  secondLang: string;
+}
+
+const STYLE_KEY = 'petros-art.subtitleStyle.v1';
+
+export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
+  size: 'md',
+  colour: '#ffffff',
+  background: 'shade',
+  position: 'bottom',
+  delaySec: 0,
+  dual: false,
+  secondLang: 'en',
+};
+
+export function readSubtitleStyle(): SubtitleStyle {
+  try {
+    const raw = localStorage.getItem(STYLE_KEY);
+    if (!raw) return { ...DEFAULT_SUBTITLE_STYLE };
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_SUBTITLE_STYLE, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+  } catch {
+    return { ...DEFAULT_SUBTITLE_STYLE };
+  }
+}
+
+export function saveSubtitleStyle(style: SubtitleStyle): void {
+  try {
+    localStorage.setItem(STYLE_KEY, JSON.stringify(style));
+  } catch {
+    /* a private page keeps the style for this visit only */
+  }
+}
+
+// Tap a line and Petros AI says what the idiom or word means.
+export async function explainLine(line: string, languageName: string): Promise<string> {
+  const said = String(line || '').trim();
+  if (!said || typeof AbortController !== 'function') return '';
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(`${PETROS_V1}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0.3,
+        max_tokens: 240,
+        stream: false,
+        messages: [
+          {
+            role: 'system',
+            content: `You explain a subtitle line to a learner of ${languageName}. In under 45 words, in English, say what it means and point out any idiom, slang or cultural reference it uses.`,
+          },
+          { role: 'user', content: said },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return '';
+    const body = await response.json();
+    return String(body?.choices?.[0]?.message?.content || '').trim();
+  } catch {
+    return '';
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 // The subtitles of an Archive item, with the English (or first) caption file
 // chosen when an item carries several.
 export async function fetchArchiveCaptions(identifier: string): Promise<Cue[]> {

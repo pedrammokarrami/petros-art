@@ -458,6 +458,12 @@ export default function App() {
           setDownloads((prev) => advanceActiveDownloads(prev));
           setBannerDlPct((p) => (p >= 100 ? 84 : Math.min(100, p + 8)));
         }}
+        onSearchQuery={(next) => {
+          setSheetMode(null);
+          setSearchQuery(next);
+          setDetailWork(null);
+          setSearchOpen(true);
+        }}
       />
 
       {/* PETROS -ART AI SEARCH: results split into video and audio, each work opens its page */}

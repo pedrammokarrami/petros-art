@@ -8,11 +8,11 @@ import {
   Radio,
   Search,
   Sparkles,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { DownloadItem, MediaItem } from '../types/media';
 import { formatTimecode, searchMediaGrouped } from '../utils/mediaEngine';
+import { ArtDna } from './ArtDna';
 
 export type PetrosSheetMode =
   | null
@@ -58,6 +58,7 @@ export function PetrosContextSheet({
   onSelectArena,
   onToggleDownloadPause,
   onAdvanceDownloads,
+  onSearchQuery,
 }: {
   mode: PetrosSheetMode;
   searchQuery: string;
@@ -70,10 +71,9 @@ export function PetrosContextSheet({
   onSelectArena: (id: string) => void;
   onToggleDownloadPause: (id: string) => void;
   onAdvanceDownloads: () => void;
+  onSearchQuery?: (q: string) => void;
 }) {
   const [selectedCluster, setSelectedCluster] = useState<'all' | 'sci-fi' | 'anime' | 'audio'>('all');
-  const [hwDecode, setHwDecode] = useState(true);
-  const [whisperSync, setWhisperSync] = useState(true);
 
   const groupedSearch = useMemo(
     () => searchMediaGrouped(mediaItems, searchQuery),
@@ -344,60 +344,7 @@ export function PetrosContextSheet({
             </div>
           )}
 
-          {mode === 'profile' && (
-            <div className="space-y-3">
-              <div className="p-3.5 rounded-[18px] bg-white/[0.04] border border-white/[0.09] flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full border-2 border-[#ebae67] flex items-center justify-center font-semibold text-sm text-[#f5d09c]">
-                  HU
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-white">
-                    HU Studio Profile
-                  </p>
-                  <p className="text-xs text-[#98a0ac]">
-                    Cross-platform VLC Core + AI Media Library
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setHwDecode((v) => !v)}
-                className="w-full p-3.5 rounded-[18px] bg-white/[0.04] border border-white/[0.09] flex items-center justify-between text-left"
-              >
-                <div>
-                  <p className="text-sm font-medium text-white">
-                    Hardware HEVC / AV1 Decode
-                  </p>
-                  <p className="text-xs text-[#98a0ac]">
-                    Zero-drop 10-bit GPU playback pipeline
-                  </p>
-                </div>
-                <span className="text-xs font-medium text-[#ebae67]">
-                  {hwDecode ? 'Enabled' : 'Software'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setWhisperSync((v) => !v)}
-                className="w-full p-3.5 rounded-[18px] bg-white/[0.04] border border-white/[0.09] flex items-center justify-between text-left"
-              >
-                <div>
-                  <p className="text-sm font-medium text-white">
-                    AI Whisper Subtitle Sync
-                  </p>
-                  <p className="text-xs text-[#98a0ac]">
-                    Auto-align external .srt tracks to speech
-                  </p>
-                </div>
-                <span className="text-xs font-medium text-[#72c4d4] flex items-center gap-1">
-                  <UserCheck className="w-3.5 h-3.5" />
-                  {whisperSync ? 'Active' : 'Manual'}
-                </span>
-              </button>
-            </div>
-          )}
+          {mode === 'profile' && <ArtDna onSearch={onSearchQuery} />}
         </div>
       </div>
     </div>

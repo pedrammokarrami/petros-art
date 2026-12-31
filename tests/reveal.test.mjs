@@ -168,7 +168,7 @@ test('works are connected, the companion answers in cards, the subtitle studio a
 
 test('the home is alive and the player carries on like a native app', async () => {
   const home = await read('src/components/LivingHome.tsx');
-  for (const row of ['Continue', 'For you', 'Live now', 'Discover by mood', 'Recently released', 'Open the pick']) {
+  for (const row of ['Continue', 'For you', 'Live now', 'Discover by mood', 'New films &amp; series', 'Open the pick']) {
     assert.ok(home.includes(row), `the living home is missing «${row}»`);
   }
   assert.ok(home.includes('readProgress'), 'the Continue row does not read the saved positions');

@@ -10,7 +10,7 @@ const HOME_CACHE_TTL_MS = 20 * 60 * 1000;
 interface HomeCache {
   at: number;
   forYou?: CompanionReply;
-  fresh?: WorkItem[];
+  fresh?: CompanionReply;
   live?: WorkItem[];
 }
 
@@ -107,7 +107,7 @@ export function LivingHome({
   );
   const cached = useMemo(() => readHomeCache(), []);
   const [forYou, setForYou] = useState<CompanionReply | null>(cached?.forYou ?? null);
-  const [fresh, setFresh] = useState<WorkItem[] | null>(cached?.fresh ?? null);
+  const [fresh, setFresh] = useState<CompanionReply | null>(cached?.fresh ?? null);
   const [live, setLive] = useState<WorkItem[] | null>(cached?.live ?? null);
 
   useEffect(() => {
@@ -129,18 +129,33 @@ export function LivingHome({
       .catch(() => {
         if (alive && !cached?.forYou) setForYou({ text: '', works: [] });
       });
-    void freshNow(6)
-      .then((works) => {
+    // Ten new films and series come from the Petros AI; when it has nothing,
+    // the newest playable films the Internet Archive took in fill the row.
+    void homePicks(
+      'New films and series of the last two years: films, series, anime and documentaries, the newest and best first.',
+      10
+    )
+      .then(async (answer) => {
         if (!alive) return;
-        if (works.length) {
-          setFresh(works);
-          writeHomeCache({ fresh: works });
+        if (answer.works.length >= 6) {
+          setFresh(answer);
+          writeHomeCache({ fresh: answer });
+          return;
+        }
+        const fallback = await freshNow(6).catch(() => [] as WorkItem[]);
+        if (!alive) return;
+        const row: CompanionReply = answer.works.length
+          ? answer
+          : { text: '', works: fallback };
+        if (row.works.length) {
+          setFresh(row);
+          writeHomeCache({ fresh: row });
         } else if (!cached?.fresh) {
-          setFresh([]);
+          setFresh(row);
         }
       })
       .catch(() => {
-        if (alive && !cached?.fresh) setFresh([]);
+        if (alive && !cached?.fresh) setFresh({ text: '', works: [] });
       });
     void liveNow(4)
       .then((works) => {
@@ -270,20 +285,23 @@ export function LivingHome({
         </div>
       </div>
 
-      {/* 6. Recently released */}
+      {/* 6. New films & series: ten fresh picks from the Petros AI */}
       <div className="home-row">
         <h3 className="home-row-title">
           <Sparkles className="w-4 h-4" />
-          Recently released
+          New films &amp; series
         </h3>
         {fresh === null ? (
           <p className="home-note">Looking for what is new…</p>
-        ) : fresh.length ? (
-          <div className="home-scroll">
-            {fresh.map((one) => (
-              <WorkCard key={one.id} work={one} onOpen={onOpenWork} />
-            ))}
-          </div>
+        ) : fresh.works.length ? (
+          <>
+            {fresh.text ? <p className="home-note">{fresh.text}</p> : null}
+            <div className="home-scroll">
+              {fresh.works.map((one) => (
+                <WorkCard key={one.id} work={one} onOpen={onOpenWork} />
+              ))}
+            </div>
+          </>
         ) : (
           <p className="home-note">Nothing new came back this time.</p>
         )}

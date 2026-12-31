@@ -19,7 +19,7 @@ const HISTORY_KEY = 'petros-art.history';
 const PERSONALISE_KEY = 'petros-art.personalise';
 const SEARCH_CACHE_KEY = 'petros-art.search.v1';
 const SEARCH_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
-const MAX_PER_KIND = 8;
+const MAX_PER_KIND = 12;
 
 export interface WorkFact {
   label: string;
@@ -348,7 +348,7 @@ function systemPrompt(): string {
     'You are the search engine of PETROS -ART, a cultural media encyclopedia.',
     `The subject decides every pick: real works that can be played or downloaded free on one of these FMHY sites: ${sites}.`,
     'Split the answer into two lists: video (film, series, anime, documentary) and audio (music, podcast, audiobook, DJ set).',
-    'Both lists are required: 4 to 6 items in each, the single best pick first (a music subject may put a concert film or a documentary in video; a film subject its soundtrack or score in audio).',
+    'Both lists are required: 4 to 6 items in each, the single best pick first — when the request asks for new, latest, a count or many works, give exactly that many in the video list (up to 10).',
     'The taste line only orders the picks, it never changes the subject.',
     'Reply with ONLY a JSON object: {"video":[item,...],"audio":[item,...]}.',
     'item = {"title":string,"type":"film|series|anime|documentary|music|album|track|podcast|audiobook|dj","year":number,"genre":string,"rating":number,"duration":string,"source":one id from the list above,"reason":string}.',
@@ -561,10 +561,10 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
             reject(new Error('aborted'));
             return;
           }
-          ask(0.15, 650).then(resolve, reject);
+          ask(0.15, 900).then(resolve, reject);
         }, 7000);
       });
-    const result = await firstOf([ask(0.35, 800), delayed()]);
+    const result = await firstOf([ask(0.35, 1200), delayed()]);
     if (!result) return { video: [], audio: [], offline: true };
     rememberSearch(said);
     writeSearchCache(said, result);

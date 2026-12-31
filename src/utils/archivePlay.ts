@@ -1,28 +1,34 @@
 // Real playback for a suggested work.
 //
-// The player looks the work up on the Internet Archive, whose search, metadata
-// and file endpoints are open, free and playable straight from the page: the
-// item is chosen by mediatype, its playable file is picked from the metadata
-// and its download URL goes into an <audio> or <video> element. When the
-// Archive has nothing to play, a YouTube search embed takes over, and when
-// neither answers the page falls back to the work's free source.
+// Every work the app offers has to play. The player asks the Petros AI API
+// (https://aipetros.xyz/v1, model petros-auto) for a refined search line and
+// any identifier it knows, then verifies every hint against the source itself
+// and keeps only streams that exist: Dailymotion's own embed, the Internet
+// Archive's embed and files, Deezer's preview for music and Wikimedia Commons
+// for public domain film. A hint that fails verification is dropped, so a
+// wrong answer from the model never becomes a dead player.
 
 import { WorkItem, toWorkItem } from './petrosAiSearch';
 
-export type StreamKind = 'archive' | 'youtube';
+export type StreamKind = 'archive' | 'dailymotion' | 'deezer' | 'commons' | 'youtube';
 
 export interface PlayableStream {
   kind: StreamKind;
   /** Which element plays it: a video, an audio, or an embed. */
   media: 'video' | 'audio' | 'embed';
-  /** The file URL for an Archive stream, or the embed URL for YouTube. */
+  /** The file URL for a direct stream, or the embed URL. */
   url: string;
   label: string;
   /** The Internet Archive item the stream belongs to, when there is one. */
   identifier?: string;
 }
 
-const SEARCH_TIMEOUT_MS = 12000;
+const PETROS_V1 = 'https://aipetros.xyz/v1';
+const MODEL = 'petros-auto';
+const HINT_TIMEOUT_MS = 6000;
+const LOOKUP_TIMEOUT_MS = 8000;
+const CACHE_KEY = 'petros-art.streams.v3';
+const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 function withTimeout(timeoutMs: number): { signal?: AbortSignal; done: () => void } {
   if (typeof AbortController !== 'function') return { signal: undefined, done: () => {} };
@@ -31,11 +37,147 @@ function withTimeout(timeoutMs: number): { signal?: AbortSignal; done: () => voi
   return { signal: controller.signal, done: () => window.clearTimeout(timer) };
 }
 
+// ------------------------------------------------------------ title matching
+// A candidate only counts when it carries the work's own title: the Archive's
+// search matches any word of a title, so without this the film "Inception"
+// opened a news clip about sanction "inception".
+
+const SMALL_WORDS = new Set([
+  'the', 'a', 'an', 'of', 'and', 'in', 'on', 'to', 'for', 'with', 'de', 'la', 'le', 'el', 'los', 'las', 'y',
+]);
+
+function tokens(text: string): string[] {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ')
+    .split(' ')
+    .filter((one) => one.length > 1);
+}
+
+function coreTokens(text: string): string[] {
+  const all = tokens(text);
+  const core = all.filter((one) => !SMALL_WORDS.has(one));
+  return core.length ? core : all;
+}
+
+/** 0..1: how much of the wanted title the candidate really carries. */
+function titleScore(want: string, got: string): number {
+  const wanted = coreTokens(want);
+  if (!wanted.length) return 0;
+  const have = tokens(got);
+  if (!have.length) return 0;
+  const haveSet = new Set(have);
+  const hit = wanted.filter(
+    (one) => haveSet.has(one) || have.some((other) => one.length >= 4 && other.startsWith(one))
+  ).length;
+  const coverage = hit / wanted.length;
+  const extra = Math.max(0, haveSet.size - hit);
+  return Math.max(0, coverage - Math.min(0.35, extra * 0.04));
+}
+
+/** Words that mark a clip around the work rather than the work itself. */
+const SIDE_PIECE = /\b(trailer|teaser|clip|interview|review|reaction|commentary|behind the scenes|making of|gameplay|recap|ending explained)\b/i;
+/** Hashtags and long identifier-like tokens: a clip, not the work. */
+const CLIP_MARK = /#|\b[A-Za-z0-9]{8,}\b/;
+
+function durationSecOf(work: WorkItem): number {
+  const label = String(work.durationLabel || '').toLowerCase();
+  const hours = Number(label.match(/(\d+)\s*h/)?.[1] || 0);
+  const minutes = Number(label.match(/(\d+)\s*m(?:in)?/)?.[1] || 0);
+  const clock = label.match(/(\d+):(\d{2})/);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  return hours * 3600 + minutes * 60;
+}
+
+/** How sure we are that a candidate is the work itself, 0..~1.4. */
+function candidateScore(work: WorkItem, title: string, seconds: number, wantVideo: boolean): number {
+  let score = titleScore(work.title, title);
+  if (CLIP_MARK.test(title)) score -= 0.15;
+  if (SIDE_PIECE.test(title)) score -= wantVideo ? 0.1 : 0.05;
+  const wanted = durationSecOf(work);
+  if (wantVideo && wanted > 600 && seconds > 60) {
+    const fit = 1 - Math.min(1, Math.abs(seconds - wanted) / Math.max(wanted, 600));
+    score += fit * 0.35;
+  }
+  if (!wantVideo && seconds > 60) score += 0.12;
+  return score;
+}
+
+// ------------------------------------------------------------- the AI hints
+
+interface Hints {
+  query: string;
+  archiveId: string;
+  youtubeId: string;
+}
+
+async function aiHints(work: WorkItem): Promise<Hints> {
+  const fallback: Hints = { query: work.title, archiveId: '', youtubeId: '' };
+  if (typeof AbortController !== 'function') return fallback;
+  const { signal, done } = withTimeout(HINT_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${PETROS_V1}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0.1,
+        max_tokens: 180,
+        stream: false,
+        messages: [
+          {
+            role: 'system',
+            content: [
+              'You are the playback librarian of PETROS -ART.',
+              'For the work given, reply with ONLY a JSON object: {"query": string, "archive_id": string, "youtube_id": string}.',
+              'query: the exact search words (title plus artist, author or director) that find this work on Dailymotion, Deezer or the Internet Archive.',
+              'archive_id: the Internet Archive item identifier, or "" when you are not certain of it.',
+              'youtube_id: the 11-character YouTube video id, or "" when you are not certain of it.',
+              'Never invent an identifier: an empty string is better than a guess. No links, nothing outside the JSON.',
+            ].join(' '),
+          },
+          {
+            role: 'user',
+            content: `The work: "${work.title}" (${work.typeLabel}${work.year ? `, ${work.year}` : ''}${
+              work.genre ? `, ${work.genre}` : ''
+            }).`,
+          },
+        ],
+      }),
+      signal,
+    });
+    if (!response.ok) return fallback;
+    const body = await response.json();
+    const text = String(body?.choices?.[0]?.message?.content ?? '');
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start < 0 || end <= start) return fallback;
+    const parsed = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+    const query = String(parsed.query ?? '').trim();
+    const archiveId = String(parsed.archive_id ?? '').trim();
+    const youtubeId = String(parsed.youtube_id ?? '').trim();
+    return {
+      query: query.length >= 2 ? query.slice(0, 120) : fallback.query,
+      archiveId: /^[A-Za-z0-9._-]{2,80}$/.test(archiveId) ? archiveId : '',
+      youtubeId: /^[A-Za-z0-9_-]{11}$/.test(youtubeId) ? youtubeId : '',
+    };
+  } catch {
+    return fallback;
+  } finally {
+    done();
+  }
+}
+
+// ---------------------------------------------------------- Internet Archive
+
 interface ArchiveDoc {
   identifier?: string;
   title?: string;
   mediatype?: string;
   item_size?: number;
+  downloads?: number;
 }
 
 interface ArchiveFile {
@@ -64,17 +206,19 @@ function formatScore(format: string, wantVideo: boolean): number {
 }
 
 async function archiveSearch(title: string, wantVideo: boolean): Promise<ArchiveDoc[]> {
-  const query = `${title}`.replace(/"/g, ' ');
+  const query = `${title}`.replace(/["\\]/g, ' ').trim();
+  if (!query) return [];
   const params = new URLSearchParams();
-  params.set('q', `title:("${query}") AND mediatype:(${wantVideo ? 'movies' : 'audio,etree,audio'})`);
+  params.set('q', `title:("${query}") AND mediatype:(${wantVideo ? 'movies' : 'audio'})`);
   params.set('fl[]', 'identifier');
   params.append('fl[]', 'title');
   params.append('fl[]', 'mediatype');
   params.append('fl[]', 'item_size');
-  params.set('rows', '8');
+  params.append('fl[]', 'downloads');
+  params.set('rows', '20');
   params.set('page', '1');
   params.set('output', 'json');
-  const { signal, done } = withTimeout(SEARCH_TIMEOUT_MS);
+  const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
     const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
       signal,
@@ -84,9 +228,8 @@ async function archiveSearch(title: string, wantVideo: boolean): Promise<Archive
     const docs = body?.response?.docs;
     if (!Array.isArray(docs)) return [];
     return (docs as ArchiveDoc[])
-      .filter((doc) => Number(doc?.item_size || 0) < 6_000_000_000)
-      .sort((a, b) => Number(a?.item_size || 0) - Number(b?.item_size || 0))
-      .slice(0, 3);
+      .filter((doc) => Number(doc?.item_size || 0) < 12_000_000_000)
+      .slice(0, 12);
   } catch {
     return [];
   } finally {
@@ -94,23 +237,26 @@ async function archiveSearch(title: string, wantVideo: boolean): Promise<Archive
   }
 }
 
-async function archiveFiles(identifier: string): Promise<ArchiveFile[]> {
-  const { signal, done } = withTimeout(SEARCH_TIMEOUT_MS);
+async function archiveFiles(identifier: string): Promise<{ title: string; files: ArchiveFile[] }> {
+  const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
     const response = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
       signal,
     });
-    if (!response.ok) return [];
+    if (!response.ok) return { title: '', files: [] };
     const body = await response.json();
-    return Array.isArray(body?.files) ? (body.files as ArchiveFile[]) : [];
+    return {
+      title: String(body?.metadata?.title ?? ''),
+      files: Array.isArray(body?.files) ? (body.files as ArchiveFile[]) : [],
+    };
   } catch {
-    return [];
+    return { title: '', files: [] };
   } finally {
     done();
   }
 }
 
-function candidates(files: ArchiveFile[], identifier: string, wantVideo: boolean): string[] {
+function directCandidates(files: ArchiveFile[], identifier: string, wantVideo: boolean): string[] {
   const ranked = files
     .map((file) => {
       const name = String(file?.name || '');
@@ -122,39 +268,332 @@ function candidates(files: ArchiveFile[], identifier: string, wantVideo: boolean
     .filter((one): one is { name: string; score: number; size: number } => Boolean(one))
     // Among files of the same kind the smaller one starts playing sooner.
     .sort((a, b) => b.score - a.score || a.size - b.size)
-    .slice(0, 3);
+    .slice(0, 2);
   return ranked.map(
     (one) => `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(one.name)}`
   );
 }
 
-/** The best Internet Archive item for a work, so subtitles can be found on it. */
-export async function findArchiveItem(
-  title: string,
+function archiveStreamsFor(
+  identifier: string,
+  itemTitle: string,
+  files: ArchiveFile[],
   wantVideo: boolean
-): Promise<{ identifier: string; title: string } | null> {
-  const said = String(title || '').trim();
+): PlayableStream[] {
+  const playable = files.filter((file) => formatScore(String(file?.format || ''), wantVideo) > 0);
+  if (!playable.length) return [];
+  const label = `Internet Archive · ${itemTitle || identifier}`;
+  const streams: PlayableStream[] = [
+    // The Archive's own embed player first: it seeks and starts on every
+    // browser, without the file ever crossing origins.
+    {
+      kind: 'archive',
+      media: 'embed',
+      url: `https://archive.org/embed/${encodeURIComponent(identifier)}`,
+      label,
+      identifier,
+    },
+  ];
+  for (const url of directCandidates(files, identifier, wantVideo)) {
+    const isVideo = /\.(mp4|webm|ogv|m4v|mov)$/i.test(url);
+    streams.push({
+      kind: 'archive',
+      media: isVideo ? 'video' : 'audio',
+      url,
+      label,
+      identifier,
+    });
+  }
+  return streams;
+}
+
+// --------------------------------------------------------------- Dailymotion
+
+interface DailymotionItem {
+  id?: string;
+  title?: string;
+  duration?: number;
+}
+
+async function dailymotionSearch(query: string): Promise<DailymotionItem[]> {
+  const said = String(query || '').trim();
+  if (!said) return [];
+  const params = new URLSearchParams({
+    search: said,
+    fields: 'id,title,duration',
+    limit: '10',
+  });
+  const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
+  try {
+    const response = await fetch(`https://api.dailymotion.com/videos?${params.toString()}`, { signal });
+    if (!response.ok) return [];
+    const body = await response.json();
+    return Array.isArray(body?.list) ? (body.list as DailymotionItem[]) : [];
+  } catch {
+    return [];
+  } finally {
+    done();
+  }
+}
+
+function pickVideo(
+  items: DailymotionItem[],
+  work: WorkItem,
+  wantVideo: boolean
+): { item: DailymotionItem; score: number } | null {
+  let best: { item: DailymotionItem; score: number } | null = null;
+  for (const item of items) {
+    const id = String(item?.id || '').trim();
+    const title = String(item?.title || '').trim();
+    if (!/^[A-Za-z0-9]{4,20}$/.test(id) || !title) continue;
+    if (titleScore(work.title, title) < 0.6) continue;
+    const score = candidateScore(work, title, Number(item?.duration) || 0, wantVideo);
+    if (score < 0.6) continue;
+    if (!best || score > best.score) best = { item, score };
+  }
+  return best;
+}
+
+// -------------------------------------------------------------------- Deezer
+// Deezer's search answers JSONP, which a phone browser can read where a plain
+// cross-origin request is refused. Its 30-second preview is a real MP3 of the
+// exact track, so a song always starts.
+
+function jsonp<T>(url: string, timeoutMs = 6000): Promise<T | null> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined') {
+      resolve(null);
+      return;
+    }
+    const name = `__petrosJsonp${Math.floor(Math.random() * 1e9)}`;
+    const script = document.createElement('script');
+    let settled = false;
+    const finish = (value: T | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      try {
+        delete (window as unknown as Record<string, unknown>)[name];
+      } catch {
+        /* the callback is gone with the script */
+      }
+      script.remove();
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+    (window as unknown as Record<string, unknown>)[name] = (data: T) => finish(data);
+    script.onerror = () => finish(null);
+    script.src = url.replace('CALLBACK', encodeURIComponent(name));
+    document.head.appendChild(script);
+  });
+}
+
+interface DeezerTrack {
+  title?: string;
+  duration?: number;
+  preview?: string;
+  artist?: { name?: string };
+}
+
+async function deezerStream(query: string, work: WorkItem): Promise<PlayableStream[]> {
+  const said = String(query || '').trim();
+  if (!said) return [];
+  const url = `https://api.deezer.com/search?q=${encodeURIComponent(said)}&limit=8&output=jsonp&callback=CALLBACK`;
+  const body = await jsonp<{ data?: DeezerTrack[] }>(url);
+  const tracks = Array.isArray(body?.data) ? body.data : [];
+  for (const track of tracks) {
+    const preview = String(track?.preview || '').trim();
+    const title = `${String(track?.title || '')} ${String(track?.artist?.name || '')}`.trim();
+    if (!/^https:\/\//.test(preview) || !title) continue;
+    if (titleScore(work.title, title) < 0.55) continue;
+    return [
+      {
+        kind: 'deezer',
+        media: 'audio',
+        url: preview,
+        label: `Deezer 30-second preview · ${title}`,
+      },
+    ];
+  }
+  return [];
+}
+
+// ---------------------------------------------------------- Wikimedia Commons
+
+interface CommonsPage {
+  title?: string;
+  imageinfo?: { url?: string; mime?: string }[];
+}
+
+async function commonsStreams(work: WorkItem): Promise<PlayableStream[]> {
+  const params = new URLSearchParams({
+    action: 'query',
+    generator: 'search',
+    gsrsearch: `${work.title} filetype:video`,
+    gsrnamespace: '6',
+    gsrlimit: '8',
+    prop: 'imageinfo',
+    iiprop: 'url|mime',
+    format: 'json',
+    origin: '*',
+  });
+  const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
+  try {
+    const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, { signal });
+    if (!response.ok) return [];
+    const body = await response.json();
+    const pages = Object.values((body?.query?.pages || {}) as Record<string, CommonsPage>);
+    for (const page of pages) {
+      const title = String(page?.title || '');
+      const info = page?.imageinfo?.[0];
+      const url = String(info?.url || '');
+      const mime = String(info?.mime || '');
+      if (!/^https:\/\//.test(url) || !/^video\/(webm|mp4|ogg)/.test(mime)) continue;
+      if (titleScore(work.title, title) < 0.6) continue;
+      return [
+        {
+          kind: 'commons',
+          media: 'video',
+          url,
+          label: `Wikimedia Commons · ${title.replace(/^File:/, '')}`,
+        },
+      ];
+    }
+    return [];
+  } catch {
+    return [];
+  } finally {
+    done();
+  }
+}
+
+// ------------------------------------------------------------------- YouTube
+
+async function youtubeStream(id: string, work: WorkItem): Promise<PlayableStream[]> {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return [];
+  const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(
+        `https://www.youtube.com/watch?v=${id}`
+      )}&format=json`,
+      { signal }
+    );
+    if (!response.ok) return [];
+    const body = await response.json();
+    const title = String(body?.title || '');
+    const author = String(body?.author_name || '');
+    if (titleScore(work.title, title) < 0.5 && titleScore(work.title, author) < 0.5) return [];
+    return [
+      {
+        kind: 'youtube',
+        media: 'embed',
+        url: `https://www.youtube.com/embed/${id}?playsinline=1&rel=0`,
+        label: `YouTube · ${title || work.title}`,
+      },
+    ];
+  } catch {
+    return [];
+  } finally {
+    done();
+  }
+}
+
+// --------------------------------------------------------------------- cache
+// A work that played once opens at once next time; the preview links of Deezer
+// expire, so only the stable sources are kept.
+
+function readCache(workId: string): PlayableStream[] {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Record<string, { at: number; streams: PlayableStream[] }>;
+    const entry = parsed?.[workId];
+    if (!entry || !Array.isArray(entry.streams)) return [];
+    if (Date.now() - Number(entry.at || 0) > CACHE_TTL_MS) return [];
+    return entry.streams.filter((one) => one && one.kind !== 'deezer');
+  } catch {
+    return [];
+  }
+}
+
+function writeCache(workId: string, streams: PlayableStream[]): void {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, { at: number; streams: PlayableStream[] }>) : {};
+    const kept = Object.entries(parsed)
+      .filter(([, value]) => value && Date.now() - Number(value.at || 0) <= CACHE_TTL_MS)
+      .sort((a, b) => Number(b[1].at) - Number(a[1].at))
+      .slice(0, 80);
+    const next: Record<string, { at: number; streams: PlayableStream[] }> = Object.fromEntries(kept);
+    next[workId] = { at: Date.now(), streams: streams.filter((one) => one.kind !== 'deezer').slice(0, 8) };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(next));
+  } catch {
+    /* the device store is full: the player still uses what it resolved */
+  }
+}
+
+// ---------------------------------------------------------------- public API
+
+interface ArchivePick {
+  identifier: string;
+  title: string;
+  streams: PlayableStream[];
+  score: number;
+}
+
+/**
+ * The Internet Archive item that really is this work: the title has to match,
+ * a clip or a hashtag is worth less, and the item must hold a playable file.
+ */
+async function archivePick(work: WorkItem, query?: string): Promise<ArchivePick | null> {
+  const said = String(query || work.title || '').trim();
   if (!said) return null;
+  const wantVideo = work.kind === 'video';
   const docs = await archiveSearch(said, wantVideo);
-  for (const doc of docs) {
-    const identifier = String(doc?.identifier || '').trim();
+  const ranked = docs
+    .map((doc) => {
+      const title = String(doc?.title || '');
+      let score = titleScore(work.title, title);
+      if (CLIP_MARK.test(title)) score -= 0.15;
+      if (SIDE_PIECE.test(title)) score -= 0.1;
+      score += Math.min(0.12, Math.log10(Number(doc?.downloads || 0) + 1) / 12);
+      return { doc, score };
+    })
+    .filter((one) => one.score >= 0.7)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+  for (const entry of ranked) {
+    const identifier = String(entry.doc?.identifier || '').trim();
     if (!identifier) continue;
-    return { identifier, title: String(doc?.title || identifier) };
+    const meta = await archiveFiles(identifier);
+    const title = meta.title || String(entry.doc?.title || identifier);
+    if (titleScore(work.title, title) < 0.65) continue;
+    const streams = archiveStreamsFor(identifier, title, meta.files, wantVideo);
+    if (!streams.length) continue;
+    return { identifier, title, streams, score: entry.score };
   }
   return null;
 }
 
+/** The best Internet Archive item for a work, so subtitles can be found on it. */
+export async function findArchiveItem(work: WorkItem): Promise<{ identifier: string; title: string } | null> {
+  const pick = await archivePick(work);
+  return pick ? { identifier: pick.identifier, title: pick.title } : null;
+}
+
 /** The Archive's newest live concert recordings, for the home's Live Now row. */
 export async function liveNow(limit = 4): Promise<WorkItem[]> {
-  const params = new URLSearchParams();
-  params.set('q', 'mediatype:(etree)');
-  params.set('fl[]', 'identifier');
+  const params = new URLSearchParams({
+    q: 'mediatype:(etree)',
+    'fl[]': 'identifier',
+    'sort[]': 'addeddate desc',
+    rows: '16',
+    output: 'json',
+  });
   params.append('fl[]', 'title');
   params.append('fl[]', 'date');
-  params.set('sort[]', 'addeddate desc');
-  params.set('rows', '12');
-  params.set('output', 'json');
-  const { signal, done } = withTimeout(SEARCH_TIMEOUT_MS);
+  const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
     const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
       signal,
@@ -164,10 +603,12 @@ export async function liveNow(limit = 4): Promise<WorkItem[]> {
     const docs = body?.response?.docs;
     if (!Array.isArray(docs)) return [];
     const works: WorkItem[] = [];
+    const seen = new Set<string>();
     for (const doc of docs as { identifier?: string; title?: string; date?: string }[]) {
       const title = String(doc?.title || '').trim();
       const identifier = String(doc?.identifier || '').trim();
-      if (!title || !identifier) continue;
+      if (!title || !identifier || seen.has(title.toLowerCase())) continue;
+      seen.add(title.toLowerCase());
       const year = Number(String(doc?.date || '').slice(0, 4));
       const work = toWorkItem(
         {
@@ -192,43 +633,163 @@ export async function liveNow(limit = 4): Promise<WorkItem[]> {
   }
 }
 
-/**
- * The streams to try for a work, in order. The first two come from the Internet
- * Archive; the last is a YouTube search embed, which plays when the Archive has
- * nothing the browser can start.
- */
-export async function findStreams(title: string, wantVideo: boolean): Promise<PlayableStream[]> {
-  const said = String(title || '').trim();
-  if (!said) return [];
-  const queue: PlayableStream[] = [];
-  const docs = await archiveSearch(said, wantVideo);
-  for (const doc of docs.slice(0, 2)) {
-    const identifier = String(doc?.identifier || '').trim();
-    if (!identifier) continue;
-    const files = await archiveFiles(identifier);
-    if (!files.length) continue;
-    const label = `Internet Archive · ${String(doc?.title || identifier)}`;
-    // The Archive's own embed player first: it seeks and starts on every
-    // browser, without the file ever crossing origins.
-    queue.push({
-      kind: 'archive',
-      media: 'embed',
-      url: `https://archive.org/embed/${encodeURIComponent(identifier)}`,
-      label,
-      identifier,
+/** Fresh, playable films the Archive took in lately, for the home's new row. */
+export async function freshNow(limit = 6): Promise<WorkItem[]> {
+  const params = new URLSearchParams({
+    q: 'mediatype:(movies) AND downloads:[200 TO *]',
+    'fl[]': 'identifier',
+    'sort[]': 'addeddate desc',
+    rows: '20',
+    output: 'json',
+  });
+  params.append('fl[]', 'title');
+  params.append('fl[]', 'year');
+  const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
+  try {
+    const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
+      signal,
     });
-    for (const url of candidates(files, identifier, wantVideo)) {
-      const isVideo = /\.(mp4|webm|ogv|m4v|mov)$/i.test(url);
-      queue.push({
-        kind: 'archive',
-        media: isVideo ? 'video' : 'audio',
-        url,
-        label,
-        identifier,
-      });
+    if (!response.ok) return [];
+    const body = await response.json();
+    const docs = body?.response?.docs;
+    if (!Array.isArray(docs)) return [];
+    const works: WorkItem[] = [];
+    const seen = new Set<string>();
+    for (const doc of docs as { identifier?: string; title?: string; year?: string | number }[]) {
+      const title = String(doc?.title || '').trim();
+      const identifier = String(doc?.identifier || '').trim();
+      if (!title || !identifier || seen.has(title.toLowerCase())) continue;
+      seen.add(title.toLowerCase());
+      const meta = await archiveFiles(identifier);
+      if (!archiveStreamsFor(identifier, meta.title || title, meta.files, true).length) continue;
+      const year = Number(doc?.year);
+      const work = toWorkItem(
+        {
+          title,
+          type: 'film',
+          year: Number.isFinite(year) && year > 1890 ? year : undefined,
+          genre: 'film',
+          source: 'archive',
+          reason: 'Newly added to the Internet Archive, free to play.',
+        },
+        'video',
+        works.length
+      );
+      if (work) works.push(work);
+      if (works.length >= limit) break;
     }
+    return works;
+  } catch {
+    return [];
+  } finally {
+    done();
   }
-  const embed = `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(said)}`;
-  queue.push({ kind: 'youtube', media: 'embed', url: embed, label: `YouTube search · ${said}` });
-  return queue;
+}
+
+/**
+ * The streams to try for a work, in order, each one verified against its
+ * source. Nothing unplayable is ever returned: the caller may offer the first
+ * one at once.
+ */
+export async function findStreams(work: WorkItem): Promise<PlayableStream[]> {
+  if (!work || !String(work.title || '').trim()) return [];
+  const wantVideo = work.kind === 'video';
+  const musicRoom = !wantVideo && !/podcast|audiobook/i.test(work.typeLabel);
+  const cached = readCache(work.id);
+
+  // The AI refines the lookup, but it never holds the page: after two and a
+  // half seconds the title itself is searched and the answer is ignored.
+  const hints = await Promise.race([
+    aiHints(work),
+    new Promise<Hints>((resolve) =>
+      window.setTimeout(
+        () => resolve({ query: work.title, archiveId: '', youtubeId: '' }),
+        2500
+      )
+    ),
+  ]);
+  const query = String(hints.query || work.title || '').trim();
+
+  const [archive, video, commons, deezer, youtube] = await Promise.all([
+    (async (): Promise<ArchivePick | null> => {
+      if (hints.archiveId) {
+        const meta = await archiveFiles(hints.archiveId);
+        if (meta.files.length && (titleScore(work.title, meta.title) >= 0.6 || !meta.title)) {
+          const streams = archiveStreamsFor(hints.archiveId, meta.title || work.title, meta.files, wantVideo);
+          if (streams.length) {
+            return {
+              identifier: hints.archiveId,
+              title: meta.title || work.title,
+              streams,
+              score: titleScore(work.title, meta.title || work.title),
+            };
+          }
+        }
+      }
+      const picked = await archivePick(work, query);
+      if (picked) return picked;
+      if (query.toLowerCase() !== work.title.toLowerCase()) return archivePick(work, work.title);
+      return null;
+    })(),
+    (async (): Promise<{ streams: PlayableStream[]; score: number }> => {
+      const items = await dailymotionSearch(query);
+      const picked = pickVideo(items, work, wantVideo);
+      const id = String(picked?.item?.id || '').trim();
+      if (!id) return { streams: [], score: 0 };
+      return {
+        score: picked?.score || 0,
+        streams: [
+          {
+            kind: 'dailymotion',
+            media: 'embed',
+            url: `https://www.dailymotion.com/embed/video/${id}?autoplay=1`,
+            label: `Dailymotion · ${String(picked?.item?.title || work.title)}`,
+          },
+        ],
+      };
+    })(),
+    wantVideo ? commonsStreams(work) : Promise.resolve([] as PlayableStream[]),
+    musicRoom ? deezerStream(query, work) : Promise.resolve([] as PlayableStream[]),
+    hints.youtubeId ? youtubeStream(hints.youtubeId, work) : Promise.resolve([] as PlayableStream[]),
+  ]);
+
+  const ordered: PlayableStream[] = [];
+  if (wantVideo) {
+    const archiveStreams = archive?.streams || [];
+    // The source whose match is surest plays first; the others follow as a
+    // fallback and as a choice of source on the page.
+    const archiveSure = archive ? archive.score : 0;
+    const videoSure = video.score;
+    if (videoSure > archiveSure) {
+      ordered.push(...video.streams, ...archiveStreams.slice(0, 3));
+    } else {
+      ordered.push(...archiveStreams.slice(0, 3), ...video.streams);
+    }
+    ordered.push(...commons, ...youtube);
+  } else {
+    ordered.push(
+      ...(musicRoom ? deezer : []),
+      ...((archive?.streams || []).slice(0, 3)),
+      ...video.streams,
+      ...youtube
+    );
+  }
+
+  // A cached source that is still verified comes first, so a repeat visit is instant.
+  const merged: PlayableStream[] = [];
+  const seen = new Set<string>();
+  for (const one of [...cached, ...ordered]) {
+    if (!one || !one.url || seen.has(one.url)) continue;
+    seen.add(one.url);
+    merged.push(one);
+  }
+  if (merged.length) writeCache(work.id, merged);
+  return merged;
+}
+
+/** Resolves in the background while a work page opens, so Play answers at once. */
+export function warmStreams(work: WorkItem): void {
+  const cached = readCache(work.id);
+  if (cached.length) return;
+  void findStreams(work).catch(() => {});
 }

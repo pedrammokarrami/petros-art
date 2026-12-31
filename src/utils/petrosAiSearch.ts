@@ -13,10 +13,12 @@ import { MEDIA_ITEMS } from '../data/sampleMedia';
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
-const TIMEOUT_MS = 20000;
+const TIMEOUT_MS = 12000;
 const TASTE_KEY = 'petros-art.taste';
 const HISTORY_KEY = 'petros-art.history';
 const PERSONALISE_KEY = 'petros-art.personalise';
+const SEARCH_CACHE_KEY = 'petros-art.search.v1';
+const SEARCH_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_PER_KIND = 8;
 
 export interface WorkFact {
@@ -341,16 +343,16 @@ function buildWork(raw: Record<string, unknown>, fallbackKind: WorkKind, index: 
 }
 
 function systemPrompt(): string {
-  const sites = FREE_SOURCES.map((one) => `${one.name}=${one.id} (${one.access})`).join('; ');
+  const sites = FREE_SOURCES.map((one) => one.id).join('|');
   return [
     'You are the search engine of PETROS -ART, a cultural media encyclopedia.',
-    `The subject of the request decides every pick: bring the best matches, with no filter and no limit other than being a real work that can be played or downloaded free on one of these FMHY sites: ${sites}.`,
+    `The subject decides every pick: real works that can be played or downloaded free on one of these FMHY sites: ${sites}.`,
     'Split the answer into two lists: video (film, series, anime, documentary) and audio (music, podcast, audiobook, DJ set).',
     'Both lists are required: 4 to 6 items in each, the single best pick first (a music subject may put a concert film or a documentary in video; a film subject its soundtrack or score in audio).',
     'The taste line only orders the picks, it never changes the subject.',
     'Reply with ONLY a JSON object: {"video":[item,...],"audio":[item,...]}.',
-    'item = {"title": string, "type": "film|series|anime|documentary|music|album|track|podcast|audiobook|dj", "year": number, "genre": string, "rating": number, "duration": string, "source": one id from the list above, "reason": string, "synopsis": string}.',
-    'Write "reason" (max 16 words) and "synopsis" (max 24 words) in English, one short sentence each; "genre" may be English too. Titles keep their original name. Omit rating, year, duration or synopsis you do not know. No links, no markdown, nothing outside the JSON.',
+    'item = {"title":string,"type":"film|series|anime|documentary|music|album|track|podcast|audiobook|dj","year":number,"genre":string,"rating":number,"duration":string,"source":one id from the list above,"reason":string}.',
+    'Write "reason" (max 12 words) in English; titles keep their original name. Omit what you do not know. No links, no markdown, nothing outside the JSON.',
   ].join(' ');
 }
 
@@ -385,8 +387,9 @@ function workFromQuery(query: string, kind: WorkKind, sourceId: string): WorkIte
   };
 }
 
-// What the panel shows at once, before the AI answers: the query on the two
-// best free sources of each kind, and any work of the app's library that fits.
+// What the panel shows at once, before the AI answers: a search already made
+// in the last twelve hours, else the query on the two best free sources of
+// each kind and any work of the app's library that fits.
 export function instantSuggestions(query: string): SearchResult {
   const said = String(query || '').trim();
   if (!said) return { video: [], audio: [], offline: false };
@@ -409,97 +412,167 @@ export function instantSuggestions(query: string): SearchResult {
   return { video, audio, offline: true };
 }
 
+// The last answer of the AI for a query is kept on the device: a repeated
+// search shows its picks at once while the AI refreshes them in the background.
+interface CachedSearch {
+  at: number;
+  video: WorkItem[];
+  audio: WorkItem[];
+}
+
+function cacheKey(query: string): string {
+  return String(query || '').trim().toLowerCase().slice(0, 120);
+}
+
+export function cachedSearch(query: string): { video: WorkItem[]; audio: WorkItem[] } | null {
+  const key = cacheKey(query);
+  if (!key) return null;
+  try {
+    const raw = localStorage.getItem(SEARCH_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, CachedSearch>;
+    const entry = parsed?.[key];
+    if (!entry || Date.now() - Number(entry.at || 0) > SEARCH_CACHE_TTL_MS) return null;
+    if (!Array.isArray(entry.video) || !Array.isArray(entry.audio)) return null;
+    return { video: entry.video, audio: entry.audio };
+  } catch {
+    return null;
+  }
+}
+
+function writeSearchCache(query: string, result: { video: WorkItem[]; audio: WorkItem[] }): void {
+  const key = cacheKey(query);
+  if (!key || (!result.video.length && !result.audio.length)) return;
+  try {
+    const raw = localStorage.getItem(SEARCH_CACHE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, CachedSearch>) : {};
+    const kept = Object.entries(parsed)
+      .filter(([, value]) => value && Date.now() - Number(value.at || 0) <= SEARCH_CACHE_TTL_MS)
+      .sort((a, b) => Number(b[1].at) - Number(a[1].at))
+      .slice(0, 60);
+    const next = Object.fromEntries(kept) as Record<string, CachedSearch>;
+    next[key] = { at: Date.now(), video: result.video.slice(0, MAX_PER_KIND), audio: result.audio.slice(0, MAX_PER_KIND) };
+    localStorage.setItem(SEARCH_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    /* the device store is full: the answer still shows for this visit */
+  }
+}
+
 export async function searchWorks(query: string, signal?: AbortSignal): Promise<SearchResult> {
   const said = String(query || '').trim();
   if (!said) return { video: [], audio: [], offline: false };
+  if (signal?.aborted) return { video: [], audio: [], offline: false };
 
   const taste = readTaste();
-  const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = controller ? window.setTimeout(() => controller.abort(), TIMEOUT_MS) : 0;
-  if (controller && signal) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener('abort', () => controller.abort(), { once: true });
-  }
 
-  const ask = async (temperature: number): Promise<SearchResult> => {
-    const response = await fetch(`${PETROS_V1}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: MODEL,
-        temperature,
-        max_tokens: 1200,
-        stream: false,
-        messages: [
-          { role: 'system', content: systemPrompt() },
-          {
-            role: 'user',
-            content: [
-              `Subject: "${said}"`,
-              'Every pick must be about this subject.',
-              `Taste (orders the picks only, never changes the subject): ${JSON.stringify({
-                kinds: taste.kinds.slice(0, 4),
-                titles: taste.titles.slice(0, 3),
-              })}`,
-            ].join('\n'),
-          },
-        ],
-      }),
-      signal: controller ? controller.signal : undefined,
-    });
-    if (!response.ok) throw new Error(`the Petros AI API answered ${response.status}`);
-    const body = await response.json();
-    const text = String(body?.choices?.[0]?.message?.content ?? '');
-    const parsed = parseJsonObject(text);
-    if (!parsed) throw new Error('the answer held no JSON');
+  // Each attempt carries its own timer, so one slow answer never delays the
+  // other; a request the visitor moved on from is aborted at once.
+  const ask = async (temperature: number, maxTokens: number): Promise<SearchResult> => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), TIMEOUT_MS) : 0;
+    const relay = () => controller?.abort();
+    if (signal) signal.addEventListener('abort', relay, { once: true });
+    try {
+      const response = await fetch(`${PETROS_V1}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: MODEL,
+          temperature,
+          max_tokens: maxTokens,
+          stream: false,
+          messages: [
+            { role: 'system', content: systemPrompt() },
+            {
+              role: 'user',
+              content: [
+                `Subject: "${said}"`,
+                `Taste (orders the picks only): ${JSON.stringify({
+                  kinds: taste.kinds.slice(0, 4),
+                  titles: taste.titles.slice(0, 3),
+                })}`,
+              ].join('\n'),
+            },
+          ],
+        }),
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!response.ok) throw new Error(`the Petros AI API answered ${response.status}`);
+      const body = await response.json();
+      const text = String(body?.choices?.[0]?.message?.content ?? '');
+      const parsed = parseJsonObject(text);
+      if (!parsed) throw new Error('the answer held no JSON');
 
-    const readList = (key: WorkKind): WorkItem[] => {
-      const raw = parsed[key];
-      if (!Array.isArray(raw)) return [];
-      return raw
-        .map((entry, index) =>
-          entry && typeof entry === 'object'
-            ? buildWork(entry as Record<string, unknown>, key, index)
-            : null
-        )
-        .filter((one): one is WorkItem => Boolean(one))
-        .slice(0, MAX_PER_KIND);
-    };
+      const readList = (key: WorkKind): WorkItem[] => {
+        const raw = parsed[key];
+        if (!Array.isArray(raw)) return [];
+        return raw
+          .map((entry, index) =>
+            entry && typeof entry === 'object'
+              ? buildWork(entry as Record<string, unknown>, key, index)
+              : null
+          )
+          .filter((one): one is WorkItem => Boolean(one))
+          .slice(0, MAX_PER_KIND);
+      };
 
-    const video = readList('video');
-    const audio = readList('audio');
-    if (!video.length && !audio.length) throw new Error('the answer named no work');
-    if (video[0]) video[0].best = true;
-    if (audio[0]) audio[0].best = true;
-    return { video, audio, offline: false };
+      const video = readList('video');
+      const audio = readList('audio');
+      if (!video.length && !audio.length) throw new Error('the answer named no work');
+      if (video[0]) video[0].best = true;
+      if (audio[0]) audio[0].best = true;
+      return { video, audio, offline: false };
+    } finally {
+      if (timer) window.clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', relay);
+    }
   };
 
-  try {
-    // A model that answers with nothing usable gets one more try, cooler, so a
-    // search almost never comes back empty.
-    let result: SearchResult | null = null;
-    try {
-      result = await ask(0.35);
-    } catch {
-      result = null;
-    }
-    if (!result) {
-      try {
-        result = await ask(0.15);
-      } catch {
-        result = null;
+  // Two attempts run side by side — one straight, one cooler a moment later —
+  // and the first usable answer wins, so a search answers in seconds.
+  const firstOf = (attempts: Promise<SearchResult>[]): Promise<SearchResult | null> =>
+    new Promise((resolve) => {
+      let left = attempts.length;
+      let settled = false;
+      for (const attempt of attempts) {
+        attempt
+          .then((value) => {
+            left -= 1;
+            if (!settled && value.video.length + value.audio.length > 0) {
+              settled = true;
+              resolve(value);
+            } else if (!left) {
+              resolve(null);
+            }
+          })
+          .catch(() => {
+            left -= 1;
+            if (!left) resolve(null);
+          });
       }
-    }
+    });
+
+  try {
+    const delayed = (): Promise<SearchResult> =>
+      new Promise((resolve, reject) => {
+        window.setTimeout(() => {
+          if (signal?.aborted) {
+            reject(new Error('aborted'));
+            return;
+          }
+          ask(0.15, 700).then(resolve, reject);
+        }, 2500);
+      });
+    const result = await firstOf([ask(0.35, 800), delayed()]);
     if (!result) return { video: [], audio: [], offline: true };
     rememberSearch(said);
+    writeSearchCache(said, result);
     return result;
   } catch (error) {
     if (error && (error as Error).name === 'AbortError' && signal?.aborted) {
       return { video: [], audio: [], offline: false };
     }
     return { video: [], audio: [], offline: true };
-  } finally {
-    if (timer) window.clearTimeout(timer);
   }
 }
 

@@ -30,10 +30,19 @@ import {
 import { atmosphereFor, factOrderFor, layoutFor, layoutTitle, WorkLayout } from '../utils/workAtmosphere';
 import { ArtConnections } from './ArtConnections';
 import { PetrosCompanion } from './PetrosCompanion';
+import { synopsisFor } from '../utils/artConnections';
 import { haptic, publishMetadata, startInMini } from '../utils/nativePlayer';
 import { WorkItem, rememberPick } from '../utils/petrosAiSearch';
 
 const WAVE_COUNT = 44;
+
+const SOURCE_NAMES: Record<string, string> = {
+  archive: 'Internet Archive',
+  dailymotion: 'Dailymotion',
+  deezer: 'Deezer preview',
+  commons: 'Wikimedia Commons',
+  youtube: 'YouTube',
+};
 
 function iconFor(work: WorkItem) {
   if (work.kind === 'audio') return Headphones;
@@ -126,6 +135,8 @@ export function WorkDetailPage({
   const [index, setIndex] = useState(0);
   const touchStart = useRef<number | null>(null);
   const leaveRef = useRef<() => void>(() => {});
+  const wantPlayRef = useRef(false);
+  const [resolving, setResolving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -143,6 +154,7 @@ export function WorkDetailPage({
   const [subNote, setSubNote] = useState('');
   const [subStatus, setSubStatus] = useState('');
   const [subLoading, setSubLoading] = useState(false);
+  const [synopsis, setSynopsis] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
   const shelfRef = useRef<HTMLDivElement>(null);
@@ -152,8 +164,11 @@ export function WorkDetailPage({
     rememberPick(work);
   }, [work]);
 
-  // A new work starts from silence and a clean player.
+  // A new work starts from silence and a clean player, and its playable
+  // streams are resolved at once, so pressing Play answers without waiting.
   useEffect(() => {
+    let alive = true;
+    wantPlayRef.current = false;
     setQueue([]);
     setIndex(0);
     setPlaying(false);
@@ -168,12 +183,48 @@ export function WorkDetailPage({
     setSubOn(false);
     setSubOpen(false);
     setSubStatus('');
+    setResolving(true);
+    setNotice('Finding a playable stream…');
+    void findStreams(work)
+      .then((found) => {
+        if (!alive) return;
+        setQueue(found);
+        setIndex(0);
+        if (!found.length) setNotice(`No free stream answered for this work — open it on ${work.sourceName}.`);
+        else if (wantPlayRef.current) setPlaying(true);
+      })
+      .catch(() => {
+        if (alive) setNotice(`No free stream answered for this work — open it on ${work.sourceName}.`);
+      })
+      .finally(() => {
+        if (alive) setResolving(false);
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [work.id]);
 
   // The studio settings live on the device and come back with the app.
   useEffect(() => {
     setSubStyle(readSubtitleStyle());
   }, []);
+
+  // A work whose search card carried no synopsis gets one from the Petros AI,
+  // kept on the device with the work.
+  useEffect(() => {
+    let alive = true;
+    setSynopsis(work.synopsis || '');
+    if (work.synopsis) return;
+    void synopsisFor(work)
+      .then((text) => {
+        if (alive && text) setSynopsis(text);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [work]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -229,7 +280,7 @@ export function WorkDetailPage({
   }, [stream]);
 
   const togglePlay = async () => {
-    if (stream?.kind === 'archive' && mediaRef.current) {
+    if (stream && stream.media !== 'embed' && mediaRef.current) {
       const element = mediaRef.current;
       if (element.paused) {
         try {
@@ -244,16 +295,22 @@ export function WorkDetailPage({
       }
       return;
     }
-    if (stream?.kind === 'youtube') {
+    if (stream) {
       setPlaying((value) => !value);
+      return;
+    }
+    if (resolving) {
+      // The streams are on their way: start the first one the moment it lands.
+      wantPlayRef.current = true;
+      setNotice('Starting the stream…');
       return;
     }
     setLoading(true);
     setNotice('Looking for a free stream of this work…');
-    const found = await findStreams(work.title, work.kind === 'video');
+    const found = await findStreams(work);
     setLoading(false);
     if (!found.length) {
-      setNotice('No free stream was found for this work.');
+      setNotice(`No free stream answered for this work — open it on ${work.sourceName}.`);
       return;
     }
     setQueue(found);
@@ -302,7 +359,7 @@ export function WorkDetailPage({
   // device so the same work opens with them again with no network.
   const ensureIdentifier = async (): Promise<string> => {
     if (stream?.identifier) return stream.identifier;
-    const item = await findArchiveItem(work.title, work.kind === 'video');
+    const item = await findArchiveItem(work);
     return item?.identifier || '';
   };
 
@@ -457,6 +514,10 @@ export function WorkDetailPage({
   const ratio = duration ? current / duration : 0;
   const totalLabel = duration ? clock(duration) : work.durationLabel || '—';
   const kindLine = `${work.typeLabel} · ${work.genre || (work.kind === 'audio' ? 'audio' : 'video')}`;
+  // One chip per source that answered, so another source is one tap away.
+  const sourceChoices = queue
+    .map((one, at) => ({ kind: one.kind, index: at }))
+    .filter((one, at, all) => all.findIndex((other) => other.kind === one.kind) === at);
 
   return (
     <div
@@ -511,7 +572,7 @@ export function WorkDetailPage({
               background: `radial-gradient(circle at 26% 18%, rgba(${atmosphere.from} / 0.5), rgba(${atmosphere.to} / 0.14) 42%, rgba(5, 8, 13, 0.98) 100%)`,
             }}
           >
-            {stream?.kind === 'archive' && stream.media === 'video' ? (
+            {stream && stream.media === 'video' ? (
               <video
                 ref={(node) => {
                   mediaRef.current = node;
@@ -527,7 +588,7 @@ export function WorkDetailPage({
               />
             ) : null}
 
-            {stream?.kind === 'archive' && stream.media === 'audio' ? (
+            {stream && stream.media === 'audio' ? (
               <audio
                 ref={(node) => {
                   mediaRef.current = node;
@@ -862,6 +923,24 @@ export function WorkDetailPage({
                 )}
               </div>
             ) : null}
+            {sourceChoices.length > 1 ? (
+              <div className="gd-controls" role="group" aria-label="Playback source">
+                {sourceChoices.map((choice) => (
+                  <button
+                    key={choice.kind}
+                    type="button"
+                    className={`gd-pill-soft ${choice.index === index ? 'gd-pill-amber' : ''}`}
+                    aria-pressed={choice.index === index}
+                    onClick={() => {
+                      setPlaying(true);
+                      setIndex(choice.index);
+                    }}
+                  >
+                    {SOURCE_NAMES[choice.kind] || choice.kind}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {notice ? (
               <p className="gd-notice" role="status">
                 {notice}
@@ -908,10 +987,8 @@ export function WorkDetailPage({
                 ))}
             </dl>
 
-            {work.synopsis ? (
-              <p className="gd-synopsis">{work.synopsis}</p>
-            ) : work.reason ? (
-              <p className="gd-synopsis">{work.reason}</p>
+            {synopsis || work.synopsis || work.reason ? (
+              <p className="gd-synopsis">{synopsis || work.synopsis || work.reason}</p>
             ) : null}
 
             <div className="gd-badges">

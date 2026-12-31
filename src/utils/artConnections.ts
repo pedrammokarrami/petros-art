@@ -171,6 +171,34 @@ export async function homePicks(prompt: string): Promise<CompanionReply> {
 }
 
 /**
+ * One short synopsis of a work, written by the Petros AI when the search
+ * answer did not carry one, and kept on the device with the work.
+ */
+export async function synopsisFor(work: WorkItem): Promise<string> {
+  const key = `petros-art.synopsis.v1.${work.id}`;
+  try {
+    const kept = localStorage.getItem(key);
+    if (kept) return kept;
+  } catch {
+    /* nothing remembered yet */
+  }
+  const system = [
+    'You are the librarian of PETROS -ART, a cultural media encyclopedia.',
+    `Tell the reader what ${work.title} is about in two short English sentences, plain and factual, with no spoilers and no lists.`,
+  ].join(' ');
+  const raw = await askPetros(system, workLine(work), 170);
+  const text = String(raw || '').trim().slice(0, 400);
+  if (text) {
+    try {
+      localStorage.setItem(key, text);
+    } catch {
+      /* the device store is full: the page still shows it */
+    }
+  }
+  return text;
+}
+
+/**
  * One answer of the companion. `ask` and `companion` answer in words;
  * `discover` names works that come back as cards to open.
  */

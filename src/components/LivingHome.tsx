@@ -2,7 +2,38 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Clock, Compass, Film, Headphones, PlayCircle, Radio, Sparkles, Tv } from 'lucide-react';
 import { WorkItem, readProgress, readTaste } from '../utils/petrosAiSearch';
 import { CompanionReply, homePicks } from '../utils/artConnections';
-import { liveNow } from '../utils/archivePlay';
+import { freshNow, liveNow } from '../utils/archivePlay';
+
+const HOME_CACHE_KEY = 'petros-art.home.v1';
+const HOME_CACHE_TTL_MS = 20 * 60 * 1000;
+
+interface HomeCache {
+  at: number;
+  forYou?: CompanionReply;
+  fresh?: WorkItem[];
+  live?: WorkItem[];
+}
+
+function readHomeCache(): HomeCache | null {
+  try {
+    const raw = localStorage.getItem(HOME_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as HomeCache;
+    if (!parsed || Date.now() - Number(parsed.at || 0) > HOME_CACHE_TTL_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeHomeCache(patch: Partial<HomeCache>): void {
+  try {
+    const current = readHomeCache() || { at: Date.now() };
+    localStorage.setItem(HOME_CACHE_KEY, JSON.stringify({ ...current, ...patch, at: Date.now() }));
+  } catch {
+    /* the device store is full: the rows still show for this visit */
+  }
+}
 
 interface Moment {
   mood: string;
@@ -74,25 +105,56 @@ export function LivingHome({
     () => readProgress().filter((one) => one.durationSec > 5 && one.positionSec > 5 && one.positionSec < one.durationSec * 0.96),
     []
   );
-  const [forYou, setForYou] = useState<CompanionReply | null>(null);
-  const [fresh, setFresh] = useState<CompanionReply | null>(null);
-  const [live, setLive] = useState<WorkItem[] | null>(null);
+  const cached = useMemo(() => readHomeCache(), []);
+  const [forYou, setForYou] = useState<CompanionReply | null>(cached?.forYou ?? null);
+  const [fresh, setFresh] = useState<WorkItem[] | null>(cached?.fresh ?? null);
+  const [live, setLive] = useState<WorkItem[] | null>(cached?.live ?? null);
 
   useEffect(() => {
     let alive = true;
     const taste = readTaste();
     const tasteLine = taste.kinds.length ? ` The reader usually opens: ${taste.kinds.slice(0, 4).join(', ')}.` : '';
-    void homePicks(`It is ${moment.mood.toLowerCase()} (${new Date().getHours()}:00). Pick works for this moment.${tasteLine}`).then(
-      (answer) => {
-        if (alive) setForYou(answer);
-      }
-    );
-    void homePicks('New and recently released works of the last year, the best first.').then((answer) => {
-      if (alive) setFresh(answer);
-    });
-    void liveNow(4).then((works) => {
-      if (alive) setLive(works);
-    });
+    // A row that was read in the last twenty minutes shows at once; the fresh
+    // answer replaces it quietly in the background.
+    void homePicks(`It is ${moment.mood.toLowerCase()} (${new Date().getHours()}:00). Pick works for this moment.${tasteLine}`)
+      .then((answer) => {
+        if (!alive) return;
+        if (answer.works.length) {
+          setForYou(answer);
+          writeHomeCache({ forYou: answer });
+        } else if (!cached?.forYou) {
+          setForYou(answer);
+        }
+      })
+      .catch(() => {
+        if (alive && !cached?.forYou) setForYou({ text: '', works: [] });
+      });
+    void freshNow(6)
+      .then((works) => {
+        if (!alive) return;
+        if (works.length) {
+          setFresh(works);
+          writeHomeCache({ fresh: works });
+        } else if (!cached?.fresh) {
+          setFresh([]);
+        }
+      })
+      .catch(() => {
+        if (alive && !cached?.fresh) setFresh([]);
+      });
+    void liveNow(4)
+      .then((works) => {
+        if (!alive) return;
+        if (works.length) {
+          setLive(works);
+          writeHomeCache({ live: works });
+        } else if (!cached?.live) {
+          setLive([]);
+        }
+      })
+      .catch(() => {
+        if (alive && !cached?.live) setLive([]);
+      });
     return () => {
       alive = false;
     };
@@ -216,9 +278,9 @@ export function LivingHome({
         </h3>
         {fresh === null ? (
           <p className="home-note">Looking for what is new…</p>
-        ) : fresh.works.length ? (
+        ) : fresh.length ? (
           <div className="home-scroll">
-            {fresh.works.map((one) => (
+            {fresh.map((one) => (
               <WorkCard key={one.id} work={one} onOpen={onOpenWork} />
             ))}
           </div>

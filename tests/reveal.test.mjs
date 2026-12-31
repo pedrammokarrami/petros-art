@@ -79,8 +79,9 @@ test('the app behaves like a native shell: no zoom on typing, an instant answer,
   assert.ok(css.includes('.ar-head'), 'the search header is not pinned');
   const search = await read('src/utils/petrosAiSearch.ts');
   assert.ok(search.includes('instantSuggestions'), 'no instant answer before the AI replies');
-  assert.ok(search.includes('TIMEOUT_MS = 20000'), 'the search still waits too long');
+  assert.ok(search.includes('TIMEOUT_MS = 12000'), 'the search still waits too long');
   assert.ok(search.includes('"video":[item'), 'the prompt is not the short one');
+  assert.ok(search.includes('firstOf'), 'the two attempts do not race for the fastest answer');
   const panel = await read('src/components/AiSearchPanel.tsx');
   assert.ok(panel.includes('Best pick'), 'the best pick is not marked');
   assert.ok(panel.includes('instantSuggestions'));
@@ -192,6 +193,50 @@ test('the home is alive and the player carries on like a native app', async () =
   assert.ok(panel.includes('scrollMemory'), 'the results scroll position is not kept');
   const css = await read('src/index.css');
   assert.ok(css.includes('.living-home') && css.includes('.mini-player') && css.includes('html.lite'));
+});
+
+test('every work resolves to a verified stream, so nothing unplayable is ever offered', async () => {
+  const play = await read('src/utils/archivePlay.ts');
+  assert.ok(play.includes('https://aipetros.xyz/v1'), 'the Petros AI does not help pick the stream');
+  assert.ok(play.includes('aiHints'), 'no AI hints for the playback lookup');
+  assert.ok(play.includes('https://api.dailymotion.com/videos'), 'no Dailymotion source for film and video');
+  assert.ok(play.includes('dailymotion.com/embed/video/'), 'no Dailymotion embed player');
+  assert.ok(play.includes('api.deezer.com/search'), 'no Deezer preview for music');
+  assert.ok(play.includes('commons.wikimedia.org'), 'no public domain film source');
+  assert.ok(play.includes('youtube.com/oembed'), 'a YouTube id is played without being verified');
+  assert.ok(play.includes('titleScore'), 'candidates are not matched against the work title');
+  assert.ok(!play.includes('listType=search'), 'the discontinued YouTube search embed is still used');
+  assert.ok(play.includes('findStreams(work'), 'the work page does not resolve its streams');
+  assert.ok(play.includes('freshNow'), 'the home has no playable fresh row');
+  const page = await read('src/components/WorkDetailPage.tsx');
+  assert.ok(page.includes('findStreams(work)'), 'the work page does not resolve a stream for the work');
+  assert.ok(page.includes('resolving'), 'the work page does not resolve while it opens');
+  assert.ok(!page.includes('findStreams(work.title'), 'the old title-only lookup is still used');
+  const search = await read('src/utils/petrosAiSearch.ts');
+  assert.ok(search.includes('cachedSearch') && search.includes('petros-art.search.v1'), 'searches are not kept for an instant repeat');
+  const panel = await read('src/components/AiSearchPanel.tsx');
+  assert.ok(panel.includes('cachedSearch') && panel.includes('warmStreams'), 'the panel does not reuse or warm its picks');
+  const home = await read('src/components/LivingHome.tsx');
+  assert.ok(home.includes('freshNow') && home.includes('petros-art.home.v1'), 'the home does not cache or list playable works');
+});
+
+test('no dead page or unused component is left in the build', async () => {
+  const publicFiles = await readdir(path.join(root, 'public'));
+  assert.ok(!publicFiles.includes('mockup.html'), 'the old mockup page is still published');
+  const components = (await readdir(path.join(root, 'src/components'))).filter((name) => name.endsWith('.tsx'));
+  const sources = (await readdir(path.join(root, 'src'), { recursive: true }))
+    .filter((name) => name.endsWith('.tsx') || name.endsWith('.ts'))
+    .map((name) => path.join('src', name));
+  const corpus = (await Promise.all(sources.map(read))).join('\n');
+  for (const name of components) {
+    const base = name.replace(/\.tsx$/, '');
+    const used =
+      corpus.includes(`/${base}'`) ||
+      corpus.includes(`/${base}"`) ||
+      corpus.includes(`./${base}'`) ||
+      corpus.includes(`./${base}"`);
+    assert.ok(used, `${name} is not used anywhere, so it should not ship`);
+  }
 });
 
 test('the reveal timeline keeps the designed stagger windows', () => {

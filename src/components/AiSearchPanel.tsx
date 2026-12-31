@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookAudio, Film, Headphones, Loader2, Music2, Radio, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import { FREE_SOURCES } from '../data/fmhySources';
-import { instantSuggestions, readTaste, searchWorks, WorkItem } from '../utils/petrosAiSearch';
+import { cachedSearch, instantSuggestions, readTaste, searchWorks, WorkItem } from '../utils/petrosAiSearch';
+import { warmStreams } from '../utils/archivePlay';
 
 type Scope = 'all' | 'video' | 'audio';
 
@@ -37,6 +38,7 @@ export function AiSearchPanel({
   const [asked, setAsked] = useState('');
   const runId = useRef(0);
   const abort = useRef<AbortController | null>(null);
+  const warmed = useRef(new Set<string>());
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   // One card per work, whatever the list it came from.
@@ -61,12 +63,16 @@ export function AiSearchPanel({
       setLoading(false);
       return;
     }
-    // The search links answer at once; the AI's picks replace them the moment
-    // they arrive, so the panel is never left empty.
-    const quick = instantSuggestions(said);
+    // A search made in the last twelve hours shows its AI picks at once; the
+    // AI then refreshes them in the background. Otherwise the direct links
+    // answer at once, so the panel is never left empty.
+    const remembered = cachedSearch(said);
+    const quick = remembered && (remembered.video.length || remembered.audio.length)
+      ? remembered
+      : instantSuggestions(said);
     setVideo(dedupe(quick.video));
     setAudio(dedupe(quick.audio));
-    setOffline(true);
+    setOffline(!remembered);
     setLoading(true);
 
     runId.current += 1;
@@ -79,8 +85,14 @@ export function AiSearchPanel({
     else setVideo(dedupe(quick.video));
     if (result.audio.length) setAudio(dedupe(result.audio));
     else setAudio(dedupe(quick.audio));
-    setOffline(!result.video.length && !result.audio.length);
+    setOffline(!result.video.length && !result.audio.length && !(quick.video.length || quick.audio.length));
     setLoading(false);
+    // The best pick's player is prepared while the visitor reads the list.
+    const bestWork = result.video[0] || result.audio[0] || quick.video[0] || quick.audio[0];
+    if (bestWork && !warmed.current.has(bestWork.id)) {
+      warmed.current.add(bestWork.id);
+      warmStreams(bestWork);
+    }
   };
 
   useEffect(() => {

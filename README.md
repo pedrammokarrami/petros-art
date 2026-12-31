@@ -39,13 +39,21 @@ On top of that frontend, the staggered spatial entrance is preserved and applied
 - `src/utils/petrosAiSearch.ts` — sends the query to the Petros AI API with the visitor's taste
   profile (the kinds they open and what they searched, kept in `localStorage`) and reads back two
   lists: **video** (film, series, anime, documentary) and **audio** (music, podcast, audiobook, DJ).
+  Two attempts race for the fastest answer, and the last answer for a query is kept on the device
+  so a repeated search shows its picks at once.
   Every suggestion carries the free source it can be played or downloaded on, with a link built here.
   When the API is out of reach the app answers from its own library and says so.
-- `src/components/AiSearchPanel.tsx` — the Persian search panel: the query field, the
-  «همه / تصویری / صوتی» filters, the two sections, and a card per work that opens its page.
-- `src/components/WorkDetailPage.tsx` — the Persian RTL glassmorphic work page: the top bar, the
+- `src/utils/archivePlay.ts` — playback that is verified before it is offered: the Petros AI refines
+  the lookup, then Dailymotion's embed, the Internet Archive's embed and files, Deezer's preview for
+  music and Wikimedia Commons' public-domain film are checked against the work's own title, and only
+  what exists is returned. The work page resolves its streams as it opens, offers the other sources
+  as chips, and falls back to the next stream when one errors.
+- `src/components/AiSearchPanel.tsx` — the search panel: the query field, the All / Video / Audio
+  filters, the two sections, and a card per work that opens its page.
+- `src/components/WorkDetailPage.tsx` — the English glassmorphic work page: the top bar, the
   layered hero panel with the player bar (progress, waveform, status pills), the metadata facts,
-  the synopsis, the technical badges and the «پیشنهادهای مشابه» shelf.
+  the synopsis (written by Petros AI when the card had none), the technical badges and the
+  similar-picks shelf.
 
 - `src/motion/timeline.json` — the exact windows (0–350 ms ambient, 120–480 header, 220–560 search,
   300–760 hero, 420–820 arena, 520–980 cards, 680–1120 downloads and the AI portal, settle 1180 ms).

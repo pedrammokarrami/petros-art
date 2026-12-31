@@ -29,7 +29,7 @@ const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const HINT_TIMEOUT_MS = 6000;
 const LOOKUP_TIMEOUT_MS = 8000;
-const CACHE_KEY = 'petros-art.streams.v5';
+const CACHE_KEY = 'petros-art.streams.v6';
 const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 function withTimeout(timeoutMs: number): { signal?: AbortSignal; done: () => void } {

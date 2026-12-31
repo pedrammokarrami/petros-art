@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookAudio, Film, Headphones, Loader2, Music2, Radio, Search, Sparkles, Star, Tv, X } from 'lucide-react';
 import { FREE_SOURCES } from '../data/fmhySources';
 import { cachedSearch, instantSuggestions, readTaste, searchWorks, WorkItem } from '../utils/petrosAiSearch';
-import { warmStreams } from '../utils/archivePlay';
+import { findStreams } from '../utils/archivePlay';
 
 type Scope = 'all' | 'video' | 'audio';
 
@@ -32,6 +32,7 @@ export function AiSearchPanel({
   const [query, setQuery] = useState(initialQuery);
   const [scope, setScope] = useState<Scope>('all');
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [offline, setOffline] = useState(false);
   const [video, setVideo] = useState<WorkItem[]>([]);
   const [audio, setAudio] = useState<WorkItem[]>([]);
@@ -40,7 +41,6 @@ export function AiSearchPanel({
   const [asked, setAsked] = useState(initialQuery.trim());
   const runId = useRef(0);
   const abort = useRef<AbortController | null>(null);
-  const warmed = useRef(new Set<string>());
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   // One card per work, whatever the list it came from.
@@ -83,17 +83,53 @@ export function AiSearchPanel({
     abort.current = controller;
     const result = await searchWorks(said, controller?.signal);
     if (mine !== runId.current) return;
-    if (result.video.length) setVideo(dedupe(result.video));
-    else setVideo(dedupe(quick.video));
-    if (result.audio.length) setAudio(dedupe(result.audio));
-    else setAudio(dedupe(quick.audio));
-    setOffline(!result.video.length && !result.audio.length);
+    const candidates = dedupe([...result.video, ...result.audio]);
+    if (!candidates.length) {
+      setVideo(dedupe(quick.video));
+      setAudio(dedupe(quick.audio));
+      setOffline(true);
+      setLoading(false);
+      setChecking(false);
+      return;
+    }
+    // Only works that really play are listed: every pick is looked up on the
+    // free sources first and dropped when no stream answers for it.
     setLoading(false);
-    // The best pick's player is prepared while the visitor reads the list.
-    const bestWork = result.video[0] || result.audio[0] || quick.video[0] || quick.audio[0];
-    if (bestWork && !warmed.current.has(bestWork.id)) {
-      warmed.current.add(bestWork.id);
-      warmStreams(bestWork);
+    setChecking(true);
+    setOffline(false);
+    setVideo([]);
+    setAudio([]);
+    const order = new Map(candidates.map((one, at) => [one.id, at]));
+    const shownVideo: WorkItem[] = [];
+    const shownAudio: WorkItem[] = [];
+    const queue = [...candidates];
+    const byOrder = (list: WorkItem[]) =>
+      [...list].sort((a, b) => (order.get(a.id) || 0) - (order.get(b.id) || 0));
+    const worker = async () => {
+      for (;;) {
+        if (mine !== runId.current) return;
+        const next = queue.shift();
+        if (!next) return;
+        const streams = await findStreams(next, true).catch(() => []);
+        if (mine !== runId.current) return;
+        if (!streams.length) continue;
+        if (next.kind === 'video') {
+          shownVideo.push(next);
+          setVideo(byOrder(shownVideo));
+        } else {
+          shownAudio.push(next);
+          setAudio(byOrder(shownAudio));
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, () => worker()));
+    if (mine !== runId.current) return;
+    setChecking(false);
+    if (!shownVideo.length && !shownAudio.length) {
+      // Nothing verified: the direct links on the free sources are the answer.
+      setVideo(dedupe(quick.video));
+      setAudio(dedupe(quick.audio));
+      setOffline(true);
     }
   };
 
@@ -272,8 +308,9 @@ export function AiSearchPanel({
         </div>
 
         <p className="text-[11px] leading-5 text-[#8e99a8]">
-          Picks are chosen by Petros AI from your taste, with no filter beyond being free to play or download on the{' '}
-          <span className="text-[#a9b6c5]">fmhy.net</span> sources ({FREE_SOURCES.length} sites).
+          Picks are chosen by Petros AI from your taste on the{' '}
+          <span className="text-[#a9b6c5]">fmhy.net</span> sources ({FREE_SOURCES.length} sites). Only
+          the works that really play are listed: each one is checked on its free source before it appears.
         </p>
 
         {loading ? (
@@ -283,17 +320,24 @@ export function AiSearchPanel({
           </div>
         ) : null}
 
-        {!loading && offline && total > 0 ? (
-          <div className="ar-note">
-            These are direct search links on the free sources; the AI did not answer this time.
+        {!loading && checking ? (
+          <div className="ar-note flex items-center gap-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>Checking that each pick really plays… ({total} so far)</span>
           </div>
         ) : null}
 
-        {!total ? (
+        {!loading && offline && total > 0 ? (
+          <div className="ar-note">
+            These are direct search links on the free sources; no playable pick was verified this time.
+          </div>
+        ) : null}
+
+        {!total && !checking ? (
           <div className="ar-state">
             <span>
               {asked
-                ? 'Nothing found for that; try another title or style.'
+                ? 'Nothing playable turned up for that; try another title or style.'
                 : 'Type something and I will suggest the works that fit.'}
             </span>
           </div>

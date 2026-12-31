@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Clock, Compass, Film, Headphones, PlayCircle, Radio, Sparkles, Tv } from 'lucide-react';
 import { WorkItem, readProgress, readTaste } from '../utils/petrosAiSearch';
 import { CompanionReply, homePicks } from '../utils/artConnections';
-import { freshNow, liveNow } from '../utils/archivePlay';
+import { freshNow, liveNow, playableOnly } from '../utils/archivePlay';
 
 const HOME_CACHE_KEY = 'petros-art.home.v2';
 const HOME_CACHE_TTL_MS = 20 * 60 * 1000;
@@ -119,54 +119,61 @@ export function LivingHome({
     const taste = readTaste();
     const tasteLine = taste.kinds.length ? ` The reader usually opens: ${taste.kinds.slice(0, 4).join(', ')}.` : '';
     // A row that was read in the last twenty minutes shows at once; the fresh
-    // answer replaces it quietly in the background.
+    // answer replaces it quietly in the background. Every row lists only works
+    // that really play: each one is checked on its free source before it shows.
     void homePicks(`It is ${moment.mood.toLowerCase()} (${new Date().getHours()}:00). Pick works for this moment.${tasteLine}`)
-      .then((answer) => {
+      .then(async (answer) => {
         if (!alive) return;
-        if (answer.works.length) {
-          setForYou(answer);
-          writeHomeCache({ forYou: answer });
+        const playable = await playableOnly(answer.works, 8).catch(() => [] as WorkItem[]);
+        if (!alive) return;
+        if (playable.length) {
+          const row = { text: answer.text, works: playable };
+          setForYou(row);
+          writeHomeCache({ forYou: row });
         } else if (!cached?.forYou) {
-          setForYou(answer);
+          setForYou({ text: answer.text, works: [] });
         }
       })
       .catch(() => {
         if (alive && !cached?.forYou) setForYou({ text: '', works: [] });
       });
-    // Ten new films and series come from the Petros AI; when it has nothing,
-    // the newest playable films the Internet Archive took in fill the row.
+    // New films and series come from the Petros AI; the newest playable films
+    // the Internet Archive took in top the row up to ten.
     void homePicks(
       'New films and series of the last two years: films, series, anime and documentaries, the newest and best first.',
       10
     )
       .then(async (answer) => {
         if (!alive) return;
-        if (answer.works.length >= 6) {
-          setFresh(answer);
-          writeHomeCache({ fresh: answer });
-          return;
-        }
-        const fallback = await freshNow(6).catch(() => [] as WorkItem[]);
+        const playable = await playableOnly(answer.works, 10).catch(() => [] as WorkItem[]);
         if (!alive) return;
-        const row: CompanionReply = answer.works.length
-          ? answer
-          : { text: '', works: fallback };
-        if (row.works.length) {
+        let works = playable;
+        if (works.length < 8) {
+          const extra = await freshNow(10).catch(() => [] as WorkItem[]);
+          if (!alive) return;
+          const seen = new Set(works.map((one) => one.id));
+          works = [...works, ...extra.filter((one) => !seen.has(one.id))].slice(0, 10);
+        }
+        if (works.length) {
+          const row: CompanionReply = { text: answer.text, works };
           setFresh(row);
           writeHomeCache({ fresh: row });
         } else if (!cached?.fresh) {
-          setFresh(row);
+          setFresh({ text: '', works: [] });
         }
       })
       .catch(() => {
         if (alive && !cached?.fresh) setFresh({ text: '', works: [] });
       });
-    void liveNow(4)
-      .then((works) => {
+    void liveNow(6)
+      .then(async (works) => {
         if (!alive) return;
-        if (works.length) {
-          setLive(works);
-          writeHomeCache({ live: works });
+        const playable = await playableOnly(works, 4).catch(() => [] as WorkItem[]);
+        if (!alive) return;
+        const row = playable.length ? playable : works.slice(0, 2);
+        if (row.length) {
+          setLive(row);
+          writeHomeCache({ live: row });
         } else if (!cached?.live) {
           setLive([]);
         }

@@ -710,23 +710,25 @@ export async function freshNow(limit = 6): Promise<WorkItem[]> {
  * source. Nothing unplayable is ever returned: the caller may offer the first
  * one at once.
  */
-async function resolveStreams(work: WorkItem): Promise<PlayableStream[]> {
+async function resolveStreams(work: WorkItem, fast = false): Promise<PlayableStream[]> {
   if (!work || !String(work.title || '').trim()) return [];
   const wantVideo = work.kind === 'video';
   const musicRoom = !wantVideo && !/podcast|audiobook/i.test(work.typeLabel);
   const cached = readCache(work.id);
-
-  // The AI refines the lookup, but it never holds the page: after two and a
-  // half seconds the title itself is searched and the answer is ignored.
-  const hints = await Promise.race([
-    aiHints(work),
-    new Promise<Hints>((resolve) =>
-      window.setTimeout(
-        () => resolve({ query: work.title, archiveId: '', youtubeId: '' }),
-        2500
-      )
-    ),
-  ]);
+  // A quick check — the one a list runs before showing a work — trusts what is
+  // already known and asks the AI nothing, so it answers in a second or two.
+  if (fast && cached.length) return cached;
+  const hints: Hints = fast
+    ? { query: work.title, archiveId: '', youtubeId: '' }
+    : await Promise.race([
+        aiHints(work),
+        new Promise<Hints>((resolve) =>
+          window.setTimeout(
+            () => resolve({ query: work.title, archiveId: '', youtubeId: '' }),
+            2500
+          )
+        ),
+      ]);
   const query = String(hints.query || work.title || '').trim();
 
   const [archive, video, commons, deezer, youtube] = await Promise.all([
@@ -814,16 +816,35 @@ async function resolveStreams(work: WorkItem): Promise<PlayableStream[]> {
 // work page asks for it, and both get the same answer.
 const inFlight = new Map<string, Promise<PlayableStream[]>>();
 
-export function findStreams(work: WorkItem): Promise<PlayableStream[]> {
+export function findStreams(work: WorkItem, fast = false): Promise<PlayableStream[]> {
   const key = work?.id || String(work?.title || '');
   const running = inFlight.get(key);
   if (running) return running;
-  const job = resolveStreams(work).catch(() => [] as PlayableStream[]);
+  const job = resolveStreams(work, fast).catch(() => [] as PlayableStream[]);
   inFlight.set(key, job);
   void job.finally(() => {
     inFlight.delete(key);
   });
   return job;
+}
+
+/**
+ * The works of a list that really play. Each one is looked up on the free
+ * sources and kept only when a stream answers, so a list never shows a work
+ * that would open onto nothing. The first few are checked at a time.
+ */
+export async function playableOnly(works: WorkItem[], limit = 12): Promise<WorkItem[]> {
+  const list = (Array.isArray(works) ? works : []).slice(0, 24);
+  const keep: WorkItem[] = [];
+  const CHUNK = 6;
+  for (let at = 0; at < list.length && keep.length < limit; at += CHUNK) {
+    const chunk = list.slice(at, at + CHUNK);
+    const answers = await Promise.all(chunk.map((one) => findStreams(one, true)));
+    chunk.forEach((one, index) => {
+      if (answers[index].length && keep.length < limit) keep.push(one);
+    });
+  }
+  return keep;
 }
 
 /** Resolves in the background while a work page opens, so Play answers at once. */

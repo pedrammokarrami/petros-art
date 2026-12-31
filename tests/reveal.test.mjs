@@ -222,9 +222,23 @@ test('every work resolves to a verified stream, so nothing unplayable is ever of
   const search = await read('src/utils/petrosAiSearch.ts');
   assert.ok(search.includes('cachedSearch') && search.includes('petros-art.search.v1'), 'searches are not kept for an instant repeat');
   const panel = await read('src/components/AiSearchPanel.tsx');
-  assert.ok(panel.includes('cachedSearch') && panel.includes('warmStreams'), 'the panel does not reuse or warm its picks');
+  assert.ok(panel.includes('cachedSearch') && panel.includes('findStreams'), 'the panel does not reuse or check its picks');
+  assert.ok(panel.includes('checking'), 'the panel does not say it is checking the picks');
   const home = await read('src/components/LivingHome.tsx');
   assert.ok(home.includes('freshNow') && home.includes('petros-art.home.v2'), 'the home does not cache or list playable works');
+});
+
+test('only works that really play are listed', async () => {
+  const play = await read('src/utils/archivePlay.ts');
+  assert.ok(play.includes('export async function playableOnly'), 'there is no check that a listed work plays');
+  assert.ok(play.includes('findStreams(one, true)'), 'the list check does not look the work up on its sources');
+  const panel = await read('src/components/AiSearchPanel.tsx');
+  assert.ok(panel.includes('if (!streams.length) continue'), 'an unplayable pick still reaches the list');
+  assert.ok(panel.includes('if (!shownVideo.length && !shownAudio.length)'), 'the panel has no answer when nothing plays');
+  assert.ok(panel.includes('Only'), 'the panel does not say that only playable works are listed');
+  const home = await read('src/components/LivingHome.tsx');
+  assert.ok(home.includes('playableOnly(answer.works'), 'the home lists works without checking they play');
+  assert.ok(home.includes('playableOnly(works, 4)'), 'the live row is not checked');
 });
 
 test('no dead page or unused component is left in the build', async () => {

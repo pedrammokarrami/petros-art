@@ -102,7 +102,9 @@ function durationSecOf(work: WorkItem): number {
 
 /** How sure we are that a candidate is the work itself, 0..~1.4. */
 function candidateScore(work: WorkItem, title: string, seconds: number, wantVideo: boolean): number {
-  let score = titleScore(work.title, title);
+  const similarity = titleScore(work.title, title);
+  // The work's own title, nothing more, is always the best match.
+  let score = similarity + (similarity >= 0.98 ? 0.12 : 0);
   if (CLIP_MARK.test(title)) score -= 0.15;
   if (SIDE_PIECE.test(title)) score -= wantVideo ? 0.1 : 0.05;
   const wanted = durationSecOf(work);
@@ -573,7 +575,8 @@ async function archivePick(work: WorkItem, query?: string): Promise<ArchivePick 
   const ranked = docs
     .map((doc) => {
       const title = String(doc?.title || '');
-      let score = titleScore(work.title, title);
+      const similarity = titleScore(work.title, title);
+      let score = similarity + (similarity >= 0.98 ? 0.12 : 0);
       if (CLIP_MARK.test(title)) score -= 0.15;
       if (SIDE_PIECE.test(title)) score -= 0.1;
       score += Math.min(0.12, Math.log10(Number(doc?.downloads || 0) + 1) / 12);

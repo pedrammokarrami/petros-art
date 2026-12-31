@@ -16,6 +16,7 @@ import {
 import { PlayableStream, findArchiveItem, findStreams } from '../utils/archivePlay';
 import { SUBTITLE_LANGUAGES, languageByCode } from '../data/subtitleLanguages';
 import { Cue, subtitlesFor } from '../utils/subtitles';
+import { atmosphereFor, factOrderFor, layoutFor, layoutTitle, WorkLayout } from '../utils/workAtmosphere';
 import { WorkItem, rememberPick } from '../utils/petrosAiSearch';
 
 const WAVE_COUNT = 44;
@@ -91,12 +92,24 @@ export function WorkDetailPage({
   similar,
   onBack,
   onOpen,
+  onRelated,
 }: {
   work: WorkItem;
   similar: WorkItem[];
   onBack: () => void;
   onOpen: (work: WorkItem) => void;
+  onRelated: (query: string) => void;
 }) {
+  const layout: WorkLayout = layoutFor(work);
+  const atmosphere = atmosphereFor(work);
+  const isAudioRoom = layout === 'music' || layout === 'dj' || layout === 'podcast' || layout === 'audiobook';
+  const hasRate = layout === 'podcast' || layout === 'audiobook';
+  const [rate, setRate] = useState(1);
+  const [looping, setLooping] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const [askText, setAskText] = useState('');
+  const [askAnswer, setAskAnswer] = useState('');
+  const [askBusy, setAskBusy] = useState(false);
   const [queue, setQueue] = useState<PlayableStream[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -274,6 +287,46 @@ export function WorkDetailPage({
     }
   };
 
+  // Ask Petros AI about this work, from the work's own page.
+  const askAbout = async () => {
+    const said = askText.trim();
+    if (!said || askBusy) return;
+    setAskBusy(true);
+    setAskAnswer('');
+    try {
+      const response = await fetch('https://aipetros.xyz/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: 'petros-auto',
+          temperature: 0.5,
+          max_tokens: 420,
+          stream: false,
+          messages: [
+            {
+              role: 'system',
+              content: [
+                'You are the companion of PETROS -ART, a cultural media encyclopedia.',
+                `The reader is on the page of "${work.title}" (${work.typeLabel}, ${
+                  work.year || 'year unknown'
+                }${work.genre ? `, ${work.genre}` : ''}). ${work.synopsis || ''}`,
+                'Answer about this work only, in English, in under 110 words, without spoiling later events unless asked.',
+              ].join(' '),
+            },
+            { role: 'user', content: said },
+          ],
+        }),
+      });
+      const body = await response.json();
+      const text = String(body?.choices?.[0]?.message?.content || '').trim();
+      setAskAnswer(text || 'Petros AI gave no answer this time.');
+    } catch {
+      setAskAnswer('Petros AI could not be reached.');
+    } finally {
+      setAskBusy(false);
+    }
+  };
+
   const liveCue = subOn
     ? subCues.find((cue) => current >= cue.start && current <= cue.end) || null
     : null;
@@ -290,7 +343,19 @@ export function WorkDetailPage({
   const kindLine = `${work.typeLabel} · ${work.genre || (work.kind === 'audio' ? 'audio' : 'video')}`;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Work details: ${work.title}`} className="gd-page">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Work details: ${work.title}`}
+      className="gd-page"
+      data-layout={layout}
+      style={
+        {
+          '--gd-a': atmosphere.from,
+          '--gd-b': atmosphere.to,
+        } as React.CSSProperties
+      }
+    >
       <div className="mx-auto w-full max-w-[560px] px-4 pt-4 pb-12">
         {/* 1. Top bar */}
         <header className="flex items-center justify-between gap-2">
@@ -298,7 +363,9 @@ export function WorkDetailPage({
             <ChevronLeft className="w-4 h-4" />
             <span>Work details</span>
           </button>
-          <span className="gd-pill-soft hidden sm:inline-flex">Work record • music &amp; video</span>
+          <span className="gd-pill-soft hidden sm:inline-flex">
+            {layoutTitle(layout)} • {atmosphere.label}
+          </span>
           <div className="flex items-center gap-2">
             <span className="gd-icon-btn" aria-hidden="true">
               <Search className="w-4 h-4" />
@@ -312,11 +379,9 @@ export function WorkDetailPage({
         {/* 2. The glass hero panel */}
         <section className="gd-hero mt-4">
           <div
-            className="gd-frame"
+            className={`gd-frame ${isAudioRoom ? 'is-cover' : 'is-wide'}`}
             style={{
-              background: `radial-gradient(circle at 26% 18%, hsla(${work.hue} 78% 64% / 0.5), hsla(${
-                (work.hue + 50) % 360
-              } 60% 18% / 0.85) 52%, rgba(5, 8, 13, 0.98) 100%)`,
+              background: `radial-gradient(circle at 26% 18%, rgba(${atmosphere.from} / 0.5), rgba(${atmosphere.to} / 0.14) 42%, rgba(5, 8, 13, 0.98) 100%)`,
             }}
           >
             {stream?.kind === 'archive' && stream.media === 'video' ? (
@@ -414,7 +479,7 @@ export function WorkDetailPage({
                 {clock(current)} / {totalLabel}
               </span>
             </div>
-            <Waveform hue={work.hue} playing={playing} />
+            {isAudioRoom ? <Waveform hue={work.hue} playing={playing} /> : null}
             <div className="flex items-center justify-between gap-2">
               <span className="gd-pill-soft">Hi-Res Audio | Dolby Atmos • 4K HDR</span>
               <div className="flex items-center gap-2">
@@ -472,6 +537,65 @@ export function WorkDetailPage({
                 ) : null}
               </div>
             ) : null}
+            {hasRate || layout === 'music' || layout === 'dj' ? (
+              <div className="gd-controls">
+                {hasRate ? (
+                  <>
+                    <button
+                      type="button"
+                      className="gd-pill-soft"
+                      onClick={() => {
+                        const element = mediaRef.current;
+                        if (element) element.currentTime = Math.max(0, element.currentTime - 15);
+                      }}
+                    >
+                      −15s
+                    </button>
+                    <button
+                      type="button"
+                      className="gd-pill-soft"
+                      onClick={() => {
+                        const element = mediaRef.current;
+                        if (element) element.currentTime = element.currentTime + 15;
+                      }}
+                    >
+                      +15s
+                    </button>
+                    <select
+                      className="gd-rate"
+                      value={rate}
+                      aria-label="Playback speed"
+                      onChange={(event) => {
+                        const value = Number(event.target.value) || 1;
+                        setRate(value);
+                        if (mediaRef.current) mediaRef.current.playbackRate = value;
+                      }}
+                    >
+                      {[0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
+                        <option key={value} value={value}>
+                          {value}x
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className={`gd-pill-soft ${looping ? 'gd-pill-amber' : ''}`}
+                    aria-pressed={looping}
+                    onClick={() => {
+                      setLooping((value) => {
+                        const next = !value;
+                        if (mediaRef.current) mediaRef.current.loop = next;
+                        return next;
+                      });
+                    }}
+                  >
+                    {looping ? 'Repeat on' : 'Repeat off'}
+                  </button>
+                )}
+              </div>
+            ) : null}
             {notice ? (
               <p className="gd-notice" role="status">
                 {notice}
@@ -503,12 +627,19 @@ export function WorkDetailPage({
             ) : null}
 
             <dl className="gd-facts">
-              {work.facts.map((fact) => (
-                <div key={fact.label} className="gd-fact">
-                  <dt>{fact.label}</dt>
-                  <dd dir="auto">{fact.value}</dd>
-                </div>
-              ))}
+              {[...work.facts]
+                .sort((a, b) => {
+                  const order = factOrderFor(layout);
+                  const ia = order.indexOf(a.label);
+                  const ib = order.indexOf(b.label);
+                  return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+                })
+                .map((fact) => (
+                  <div key={fact.label} className="gd-fact">
+                    <dt>{fact.label}</dt>
+                    <dd dir="auto">{fact.value}</dd>
+                  </div>
+                ))}
             </dl>
 
             {work.synopsis ? (
@@ -533,6 +664,67 @@ export function WorkDetailPage({
             >
               Open on {work.sourceName}
             </a>
+
+            {/* What this kind of work lets you do next */}
+            <div className="gd-actions">
+              {isAudioRoom ? (
+                <button
+                  type="button"
+                  className="gd-action"
+                  onClick={() => onRelated(`${work.genre || work.title} similar music`)}
+                >
+                  Continue this mood
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="gd-action"
+                  onClick={() => onRelated(`${work.title} soundtrack`)}
+                >
+                  Music from this work
+                </button>
+              )}
+              {layout === 'series' || layout === 'anime' ? (
+                <button type="button" className="gd-action" onClick={() => onRelated(`${work.title} episodes order`)}>
+                  Episodes &amp; watch order
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="gd-action"
+                onClick={() => setAskOpen((value) => !value)}
+                aria-expanded={askOpen}
+              >
+                Ask about this work
+              </button>
+            </div>
+
+            {askOpen ? (
+              <div className="gd-ask">
+                <form
+                  className="gd-ask-row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void askAbout();
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={askText}
+                    onChange={(event) => setAskText(event.target.value)}
+                    placeholder={`Ask about ${work.title}…`}
+                    className="gd-ask-input"
+                    aria-label="Ask about this work"
+                    autoComplete="off"
+                    enterKeyHint="send"
+                  />
+                  <button type="submit" className="gd-ask-go" disabled={askBusy}>
+                    {askBusy ? '…' : 'Ask'}
+                  </button>
+                </form>
+                {askAnswer ? <p className="gd-ask-answer">{askAnswer}</p> : null}
+              </div>
+            ) : null}
           </div>
         </section>
 

@@ -110,6 +110,29 @@ test('subtitles reach every language through the Petros AI and stay on the devic
   assert.ok(css.includes('.gd-subs') && css.includes('.gd-lang') && css.includes('.gd-cc'));
 });
 
+test('each kind of work keeps its own room and the search runs while typing', async () => {
+  const atmosphere = await read('src/utils/workAtmosphere.ts');
+  for (const layout of ['cinema', 'series', 'anime', 'documentary', 'music', 'podcast', 'audiobook', 'dj']) {
+    assert.ok(atmosphere.includes(`'${layout}'`), `no room for ${layout}`);
+  }
+  for (const mood of ['scifi', 'horror', 'romance', 'history', 'mystery', 'classical', 'jazz', 'electronic', 'ambient']) {
+    assert.ok(atmosphere.includes(mood), `no atmosphere for ${mood}`);
+  }
+  const page = await read('src/components/WorkDetailPage.tsx');
+  assert.ok(page.includes('layoutFor(work)'), 'the page does not read the work layout');
+  assert.ok(page.includes('atmosphereFor(work)'));
+  assert.ok(page.includes('data-layout={layout}'));
+  assert.ok(page.includes('is-cover') && page.includes('is-wide'), 'no cover layout for records');
+  assert.ok(page.includes('playbackRate'), 'podcasts have no speed control');
+  assert.ok(page.includes('onRelated'), 'no related searches from the work page');
+  assert.ok(appSource.includes('onRelated'), 'the app does not wire the related searches');
+  const panel = await read('src/components/AiSearchPanel.tsx');
+  assert.ok(panel.includes('Live search'), 'the search does not run while typing');
+  assert.ok(panel.includes('dedupe'), 'the results are not de-duplicated');
+  const css = await read('src/index.css');
+  assert.ok(css.includes('--gd-a') && css.includes('.gd-frame.is-cover'));
+});
+
 test('the reveal timeline keeps the designed stagger windows', () => {
   const expected = {
     ambience: [0, 350],

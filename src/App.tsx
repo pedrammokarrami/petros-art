@@ -478,6 +478,11 @@ export default function App() {
           similar={searchResults.filter((one) => one.id !== detailWork.id)}
           onBack={() => setDetailWork(null)}
           onOpen={(work) => setDetailWork(work)}
+          onRelated={(next) => {
+            setSearchQuery(next);
+            setDetailWork(null);
+            setSearchOpen(true);
+          }}
         />
       ) : null}
     </div>

@@ -34,6 +34,17 @@ export function AiSearchPanel({
   const runId = useRef(0);
   const abort = useRef<AbortController | null>(null);
 
+  // One card per work, whatever the list it came from.
+  const dedupe = (list: WorkItem[]) => {
+    const seen = new Set<string>();
+    return list.filter((one) => {
+      const key = `${one.kind}:${one.title.toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+
   const run = async (value: string) => {
     const said = value.trim();
     setAsked(said);
@@ -48,8 +59,8 @@ export function AiSearchPanel({
     // The search links answer at once; the AI's picks replace them the moment
     // they arrive, so the panel is never left empty.
     const quick = instantSuggestions(said);
-    setVideo(quick.video);
-    setAudio(quick.audio);
+    setVideo(dedupe(quick.video));
+    setAudio(dedupe(quick.audio));
     setOffline(true);
     setLoading(true);
 
@@ -59,10 +70,10 @@ export function AiSearchPanel({
     abort.current = controller;
     const result = await searchWorks(said, controller?.signal);
     if (mine !== runId.current) return;
-    if (result.video.length) setVideo(result.video);
-    else setVideo(quick.video);
-    if (result.audio.length) setAudio(result.audio);
-    else setAudio(quick.audio);
+    if (result.video.length) setVideo(dedupe(result.video));
+    else setVideo(dedupe(quick.video));
+    if (result.audio.length) setAudio(dedupe(result.audio));
+    else setAudio(dedupe(quick.audio));
     setOffline(!result.video.length && !result.audio.length);
     setLoading(false);
   };
@@ -73,6 +84,17 @@ export function AiSearchPanel({
     // The panel opens from the canvas search capsule and searches what was typed there.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Live search: the results follow what is being typed, without pressing enter.
+  useEffect(() => {
+    const said = query.trim();
+    if (said.length < 2 || said === asked) return;
+    const timer = window.setTimeout(() => {
+      void run(said);
+    }, 550);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

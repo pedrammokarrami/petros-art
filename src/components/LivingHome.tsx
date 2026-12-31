@@ -4,7 +4,7 @@ import { WorkItem, readProgress, readTaste } from '../utils/petrosAiSearch';
 import { CompanionReply, homePicks } from '../utils/artConnections';
 import { freshNow, liveNow } from '../utils/archivePlay';
 
-const HOME_CACHE_KEY = 'petros-art.home.v1';
+const HOME_CACHE_KEY = 'petros-art.home.v2';
 const HOME_CACHE_TTL_MS = 20 * 60 * 1000;
 
 interface HomeCache {
@@ -18,8 +18,12 @@ function readHomeCache(): HomeCache | null {
   try {
     const raw = localStorage.getItem(HOME_CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as HomeCache;
+    const parsed = JSON.parse(raw) as HomeCache & { fresh?: CompanionReply | WorkItem[] };
     if (!parsed || Date.now() - Number(parsed.at || 0) > HOME_CACHE_TTL_MS) return null;
+    // A row stored by an older build was a plain list of works.
+    if (Array.isArray(parsed.fresh)) {
+      parsed.fresh = { text: '', works: parsed.fresh };
+    }
     return parsed;
   } catch {
     return null;
@@ -293,7 +297,7 @@ export function LivingHome({
         </h3>
         {fresh === null ? (
           <p className="home-note">Looking for what is new…</p>
-        ) : fresh.works.length ? (
+        ) : Array.isArray(fresh.works) && fresh.works.length ? (
           <>
             {fresh.text ? <p className="home-note">{fresh.text}</p> : null}
             <div className="home-scroll">

@@ -7,6 +7,8 @@
 // Archive has nothing to play, a YouTube search embed takes over, and when
 // neither answers the page falls back to the work's free source.
 
+import { WorkItem, toWorkItem } from './petrosAiSearch';
+
 export type StreamKind = 'archive' | 'youtube';
 
 export interface PlayableStream {
@@ -140,6 +142,54 @@ export async function findArchiveItem(
     return { identifier, title: String(doc?.title || identifier) };
   }
   return null;
+}
+
+/** The Archive's newest live concert recordings, for the home's Live Now row. */
+export async function liveNow(limit = 4): Promise<WorkItem[]> {
+  const params = new URLSearchParams();
+  params.set('q', 'mediatype:(etree)');
+  params.set('fl[]', 'identifier');
+  params.append('fl[]', 'title');
+  params.append('fl[]', 'date');
+  params.set('sort[]', 'addeddate desc');
+  params.set('rows', '12');
+  params.set('output', 'json');
+  const { signal, done } = withTimeout(SEARCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
+      signal,
+    });
+    if (!response.ok) return [];
+    const body = await response.json();
+    const docs = body?.response?.docs;
+    if (!Array.isArray(docs)) return [];
+    const works: WorkItem[] = [];
+    for (const doc of docs as { identifier?: string; title?: string; date?: string }[]) {
+      const title = String(doc?.title || '').trim();
+      const identifier = String(doc?.identifier || '').trim();
+      if (!title || !identifier) continue;
+      const year = Number(String(doc?.date || '').slice(0, 4));
+      const work = toWorkItem(
+        {
+          title,
+          type: 'dj',
+          year: year > 1900 ? year : undefined,
+          genre: 'live concert',
+          source: 'archive',
+          reason: 'A live recording kept on the Internet Archive.',
+        },
+        'audio',
+        works.length
+      );
+      if (work) works.push(work);
+      if (works.length >= limit) break;
+    }
+    return works;
+  } catch {
+    return [];
+  } finally {
+    done();
+  }
 }
 
 /**

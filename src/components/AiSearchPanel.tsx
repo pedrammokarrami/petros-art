@@ -5,6 +5,10 @@ import { instantSuggestions, readTaste, searchWorks, WorkItem } from '../utils/p
 
 type Scope = 'all' | 'video' | 'audio';
 
+// Where the reader had scrolled to in these results, kept while a work page is
+// open, so going back lands on the same row.
+let scrollMemory: { query: string; top: number } | null = null;
+
 function iconFor(work: WorkItem) {
   if (work.kind === 'video') {
     if (work.typeLabel === 'Series') return Tv;
@@ -33,6 +37,7 @@ export function AiSearchPanel({
   const [asked, setAsked] = useState('');
   const runId = useRef(0);
   const abort = useRef<AbortController | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   // One card per work, whatever the list it came from.
   const dedupe = (list: WorkItem[]) => {
@@ -80,7 +85,16 @@ export function AiSearchPanel({
 
   useEffect(() => {
     if (initialQuery.trim()) void run(initialQuery);
-    return () => abort.current?.abort();
+    // Going back to the same search puts the reader where they were.
+    const restore = window.setTimeout(() => {
+      if (scrollMemory && scrollMemory.query === initialQuery.trim() && panelRef.current) {
+        panelRef.current.scrollTop = scrollMemory.top;
+      }
+    }, 900);
+    return () => {
+      window.clearTimeout(restore);
+      abort.current?.abort();
+    };
     // The panel opens from the canvas search capsule and searches what was typed there.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -170,6 +184,13 @@ export function AiSearchPanel({
 
   return (
     <div
+      ref={panelRef}
+      onScroll={() => {
+        scrollMemory = {
+          query: asked || initialQuery.trim(),
+          top: panelRef.current?.scrollTop || 0,
+        };
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="PETROS -ART smart search"

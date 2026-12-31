@@ -165,6 +165,35 @@ test('works are connected, the companion answers in cards, the subtitle studio a
   assert.ok(css.includes('.gd-studio') && css.includes('.ac-row') && css.includes('.gd-subs.is-top'));
 });
 
+test('the home is alive and the player carries on like a native app', async () => {
+  const home = await read('src/components/LivingHome.tsx');
+  for (const row of ['Continue', 'For you', 'Live now', 'Discover by mood', 'Recently released', 'Open the pick']) {
+    assert.ok(home.includes(row), `the living home is missing «${row}»`);
+  }
+  assert.ok(home.includes('readProgress'), 'the Continue row does not read the saved positions');
+  assert.ok(home.includes('readTaste'), 'the For You row does not read the taste');
+  assert.ok(home.includes('homePicks') && home.includes('liveNow'));
+  assert.ok(appSource.includes('LivingHome'), 'the app does not render the living home');
+  const player = await read('src/utils/nativePlayer.ts');
+  assert.ok(player.includes('startInMini') && player.includes('stopMini'));
+  assert.ok(player.includes('mediaSession'), 'no lock-screen metadata');
+  assert.ok(player.includes('pictureInPicture') || player.includes('mediaSession'));
+  assert.ok(player.includes('applyDeviceMode') && player.includes('lite'), 'no light mode for weak devices');
+  assert.ok(player.includes('navigator.vibrate'), 'no haptics on the controls');
+  const page = await read('src/components/WorkDetailPage.tsx');
+  assert.ok(page.includes('startInMini'), 'leaving the page does not hand the audio on');
+  assert.ok(page.includes('requestPictureInPicture'), 'no picture-in-picture');
+  assert.ok(page.includes('onTouchStart') && page.includes('onTouchEnd'), 'no swipe back');
+  assert.ok(page.includes('startAt'), 'Continue does not resume at the saved second');
+  const mini = await read('src/components/MiniPlayer.tsx');
+  assert.ok(mini.includes('toggleMini') && mini.includes('stopMini'));
+  assert.ok(appSource.includes('MiniPlayer') && appSource.includes('applyDeviceMode'));
+  const panel = await read('src/components/AiSearchPanel.tsx');
+  assert.ok(panel.includes('scrollMemory'), 'the results scroll position is not kept');
+  const css = await read('src/index.css');
+  assert.ok(css.includes('.living-home') && css.includes('.mini-player') && css.includes('html.lite'));
+});
+
 test('the reveal timeline keeps the designed stagger windows', () => {
   const expected = {
     ambience: [0, 350],

@@ -16,6 +16,9 @@ import {
 import { IridescentGlassOrb } from './components/PetrosVisuals';
 import { AiSearchPanel } from './components/AiSearchPanel';
 import { WorkDetailPage } from './components/WorkDetailPage';
+import { LivingHome } from './components/LivingHome';
+import { MiniPlayer } from './components/MiniPlayer';
+import { applyDeviceMode } from './utils/nativePlayer';
 import { WorkItem } from './utils/petrosAiSearch';
 import { runReveal } from './motion/reveal';
 
@@ -56,6 +59,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<WorkItem[]>([]);
   const [detailWork, setDetailWork] = useState<WorkItem | null>(null);
+  const [detailStartAt, setDetailStartAt] = useState<number | undefined>(undefined);
   const [screeningItem, setScreeningItem] = useState<MediaItem | null>(null);
   const [screeningPlaying, setScreeningPlaying] = useState(true);
   const [screeningPosSec, setScreeningPosSec] = useState(4180);
@@ -80,6 +84,11 @@ export default function App() {
   const [bannerDlPct, setBannerDlPct] = useState(84);
 
   const [tick, setTick] = useState(0);
+
+  // Light mode for weak devices, save-data connections and reduced motion.
+  useEffect(() => {
+    applyDeviceMode();
+  }, []);
 
   // Subtle 1Hz tick for active audio waveform modulation & screening playback
   useEffect(() => {
@@ -427,6 +436,25 @@ export default function App() {
         </main>
       )}
 
+      {/* LIVING HOME: the rows under the canvas, one page that scrolls like an app */}
+      {!screeningItem ? (
+        <LivingHome
+          onSearch={(next) => {
+            setSheetMode(null);
+            setDetailWork(null);
+            setSearchQuery(next);
+            setSearchOpen(true);
+          }}
+          onOpenWork={(work, startAt) => {
+            setSheetMode(null);
+            setSearchOpen(false);
+            setSearchResults([work]);
+            setDetailStartAt(startAt);
+            setDetailWork(work);
+          }}
+        />
+      ) : null}
+
       {/* IN-CONTEXT SMOKED GLASS OVERLAY SHEET */}
       <PetrosContextSheet
         mode={sheetMode}
@@ -482,15 +510,25 @@ export default function App() {
         <WorkDetailPage
           work={detailWork}
           similar={searchResults.filter((one) => one.id !== detailWork.id)}
-          onBack={() => setDetailWork(null)}
-          onOpen={(work) => setDetailWork(work)}
+          onBack={() => {
+            setDetailWork(null);
+            setDetailStartAt(undefined);
+          }}
+          onOpen={(work) => {
+            setDetailStartAt(undefined);
+            setDetailWork(work);
+          }}
           onRelated={(next) => {
             setSearchQuery(next);
             setDetailWork(null);
+            setDetailStartAt(undefined);
             setSearchOpen(true);
           }}
+          startAt={detailStartAt}
         />
       ) : null}
+
+      <MiniPlayer />
     </div>
   );
 }

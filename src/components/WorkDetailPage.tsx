@@ -30,6 +30,7 @@ import {
 import { atmosphereFor, factOrderFor, layoutFor, layoutTitle, WorkLayout } from '../utils/workAtmosphere';
 import { ArtConnections } from './ArtConnections';
 import { PetrosCompanion } from './PetrosCompanion';
+import { haptic, publishMetadata, startInMini } from '../utils/nativePlayer';
 import { WorkItem, rememberPick } from '../utils/petrosAiSearch';
 
 const WAVE_COUNT = 44;
@@ -106,12 +107,14 @@ export function WorkDetailPage({
   onBack,
   onOpen,
   onRelated,
+  startAt,
 }: {
   work: WorkItem;
   similar: WorkItem[];
   onBack: () => void;
   onOpen: (work: WorkItem) => void;
   onRelated: (query: string) => void;
+  startAt?: number;
 }) {
   const layout: WorkLayout = layoutFor(work);
   const atmosphere = atmosphereFor(work);
@@ -121,6 +124,8 @@ export function WorkDetailPage({
   const [looping, setLooping] = useState(false);
   const [queue, setQueue] = useState<PlayableStream[]>([]);
   const [index, setIndex] = useState(0);
+  const touchStart = useRef<number | null>(null);
+  const leaveRef = useRef<() => void>(() => {});
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -174,12 +179,12 @@ export function WorkDetailPage({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onBack();
+        leaveRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
+  }, []);
 
   const advance = () => {
     setIndex((value) => (value + 1 < queue.length ? value + 1 : value));
@@ -190,6 +195,7 @@ export function WorkDetailPage({
   // YouTube embed is the last resort.
   useEffect(() => {
     if (!stream) return;
+    publishMetadata(work.title, work.typeLabel);
     if (stream.media === 'embed') {
       setNotice(`Playing from ${stream.label}`);
       setPlaying(true);
@@ -198,6 +204,17 @@ export function WorkDetailPage({
     const element = mediaRef.current;
     if (!element) return;
     setNotice(`Playing from ${stream.label}`);
+    if (startAt && startAt > 0) {
+      const seekTo = () => {
+        try {
+          element.currentTime = startAt;
+        } catch {
+          /* not seekable yet */
+        }
+      };
+      if (element.readyState >= 1) seekTo();
+      else element.addEventListener('loadedmetadata', seekTo, { once: true });
+    }
     const attempt = element.play();
     if (attempt && typeof attempt.then === 'function') {
       attempt
@@ -257,6 +274,27 @@ export function WorkDetailPage({
       if (element) element.muted = next;
       return next;
     });
+  };
+
+  // Picture-in-picture, where the browser offers it for the video element.
+  const enterPip = async () => {
+    const element = mediaRef.current;
+    const doc = document as Document & {
+      pictureInPictureEnabled?: boolean;
+      pictureInPictureElement?: Element | null;
+      exitPictureInPicture?: () => Promise<void>;
+    };
+    if (!element || !doc.pictureInPictureEnabled) {
+      setNotice('Picture-in-picture is not available on this device.');
+      return;
+    }
+    haptic(8);
+    try {
+      if (doc.pictureInPictureElement) await doc.exitPictureInPicture?.();
+      else await (element as HTMLVideoElement).requestPictureInPicture();
+    } catch {
+      setNotice('Picture-in-picture did not start.');
+    }
   };
 
   // Subtitles: the captions of the work are taken from the Archive item, then
@@ -374,10 +412,28 @@ export function WorkDetailPage({
   useEffect(() => {
     if (!playing || current < 5) return;
     const timer = window.setTimeout(() => {
-      saveProgress(work.id, work.title, work.typeLabel, current, duration || 0);
+      saveProgress(work, current, duration || 0);
     }, 3000);
     return () => window.clearTimeout(timer);
-  }, [playing, current, duration, work.id, work.title, work.typeLabel]);
+  }, [playing, current, duration, work]);
+
+  // Leaving the page: a playing audio work is handed to the mini player, which
+  // keeps it going while the reader browses the rest of the app.
+  const leave = () => {
+    const element = mediaRef.current;
+    if (element && stream?.media === 'audio' && !element.paused && stream.url) {
+      startInMini({
+        title: work.title,
+        subtitle: `${work.typeLabel} · PETROS -ART`,
+        url: stream.url,
+        position: element.currentTime,
+      });
+      element.pause();
+    }
+    haptic(6);
+    onBack();
+  };
+  leaveRef.current = leave;
 
   const liveCue = subOn
     ? subCues.find((cue) => cueTime >= cue.start && cueTime <= cue.end) || null
@@ -409,6 +465,17 @@ export function WorkDetailPage({
       aria-label={`Work details: ${work.title}`}
       className="gd-page"
       data-layout={layout}
+      onTouchStart={(event) => {
+        touchStart.current = event.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(event) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (start === null) return;
+        const end = event.changedTouches[0]?.clientX ?? start;
+        // A swipe from the left edge goes back, the way a native screen does.
+        if (end - start > 90 && start < 70) leaveRef.current();
+      }}
       style={
         {
           '--gd-a': atmosphere.from,
@@ -419,7 +486,7 @@ export function WorkDetailPage({
       <div className="mx-auto w-full max-w-[560px] px-4 pt-4 pb-12">
         {/* 1. Top bar */}
         <header className="flex items-center justify-between gap-2">
-          <button type="button" onClick={onBack} className="gd-back" aria-label="Back to results">
+          <button type="button" onClick={() => leaveRef.current()} className="gd-back" aria-label="Back to results">
             <ChevronLeft className="w-4 h-4" />
             <span>Work details</span>
           </button>
@@ -511,7 +578,10 @@ export function WorkDetailPage({
             <button
               type="button"
               className="gd-frame-play"
-              onClick={() => void togglePlay()}
+              onClick={() => {
+                haptic(8);
+                void togglePlay();
+              }}
               aria-label={playing ? 'Pause' : 'Play'}
             >
               {loading ? (
@@ -724,6 +794,13 @@ export function WorkDetailPage({
                     {subExplain}
                   </p>
                 ) : null}
+              </div>
+            ) : null}
+            {stream?.media === 'video' ? (
+              <div className="gd-controls">
+                <button type="button" className="gd-pill-soft" onClick={() => void enterPip()}>
+                  Picture-in-picture
+                </button>
               </div>
             ) : null}
             {hasRate || layout === 'music' || layout === 'dj' ? (

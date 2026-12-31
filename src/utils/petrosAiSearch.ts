@@ -229,24 +229,25 @@ export interface ProgressEntry {
   positionSec: number;
   durationSec: number;
   at: number;
+  /** The work itself, so Continue opens its page again at that second. */
+  work?: WorkItem;
 }
 
 export function saveProgress(
-  id: string,
-  title: string,
-  type: string,
+  work: WorkItem,
   positionSec: number,
   durationSec: number
 ): void {
   try {
-    const list = readProgress().filter((one) => one.id !== id);
+    const list = readProgress().filter((one) => one.id !== work.id);
     const entry: ProgressEntry = {
-      id,
-      title,
-      type,
+      id: work.id,
+      title: work.title,
+      type: work.typeLabel,
       positionSec: Math.max(0, Math.floor(positionSec)),
       durationSec: Math.max(0, Math.floor(durationSec)),
       at: Date.now(),
+      work,
     };
     localStorage.setItem(PROGRESS_KEY, JSON.stringify([entry, ...list].slice(0, 40)));
   } catch {

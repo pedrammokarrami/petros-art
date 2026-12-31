@@ -62,19 +62,26 @@ function coreTokens(text: string): string[] {
   return core.length ? core : all;
 }
 
-/** 0..1: how much of the wanted title the candidate really carries. */
+/**
+ * 0..1: how well the candidate title is this work. Both sides are weighed — a
+ * title that carries the work's words among many others ("Cutting Through The
+ * Matrix", "The Matrix Reloaded") scores below the work's own title.
+ */
 function titleScore(want: string, got: string): number {
-  const wanted = coreTokens(want);
+  const clean = (text: string): string[] =>
+    coreTokens(text).filter((one) => !/^\d{4}$/.test(one) && one.length > 1);
+  const wanted = clean(want);
   if (!wanted.length) return 0;
-  const have = tokens(got);
+  const have = clean(got);
   if (!have.length) return 0;
   const haveSet = new Set(have);
   const hit = wanted.filter(
     (one) => haveSet.has(one) || have.some((other) => one.length >= 4 && other.startsWith(one))
   ).length;
-  const coverage = hit / wanted.length;
-  const extra = Math.max(0, haveSet.size - hit);
-  return Math.max(0, coverage - Math.min(0.35, extra * 0.04));
+  if (!hit) return 0;
+  const recall = hit / wanted.length;
+  const precision = hit / have.length;
+  return (2 * precision * recall) / (precision + recall);
 }
 
 /** Words that mark a clip around the work rather than the work itself. */
@@ -346,9 +353,9 @@ function pickVideo(
     const id = String(item?.id || '').trim();
     const title = String(item?.title || '').trim();
     if (!/^[A-Za-z0-9]{4,20}$/.test(id) || !title) continue;
-    if (titleScore(work.title, title) < 0.6) continue;
+    if (titleScore(work.title, title) < 0.5) continue;
     const score = candidateScore(work, title, Number(item?.duration) || 0, wantVideo);
-    if (score < 0.6) continue;
+    if (score < 0.5) continue;
     if (!best || score > best.score) best = { item, score };
   }
   return best;
@@ -560,7 +567,7 @@ async function archivePick(work: WorkItem, query?: string): Promise<ArchivePick 
       score += Math.min(0.12, Math.log10(Number(doc?.downloads || 0) + 1) / 12);
       return { doc, score };
     })
-    .filter((one) => one.score >= 0.7)
+    .filter((one) => one.score >= 0.6)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
   for (const entry of ranked) {
@@ -568,7 +575,7 @@ async function archivePick(work: WorkItem, query?: string): Promise<ArchivePick 
     if (!identifier) continue;
     const meta = await archiveFiles(identifier);
     const title = meta.title || String(entry.doc?.title || identifier);
-    if (titleScore(work.title, title) < 0.65) continue;
+    if (titleScore(work.title, title) < 0.55) continue;
     const streams = archiveStreamsFor(identifier, title, meta.files, wantVideo);
     if (!streams.length) continue;
     return { identifier, title, streams, score: entry.score };
@@ -714,7 +721,7 @@ async function resolveStreams(work: WorkItem): Promise<PlayableStream[]> {
     (async (): Promise<ArchivePick | null> => {
       if (hints.archiveId) {
         const meta = await archiveFiles(hints.archiveId);
-        if (meta.files.length && (titleScore(work.title, meta.title) >= 0.6 || !meta.title)) {
+        if (meta.files.length && (titleScore(work.title, meta.title) >= 0.55 || !meta.title)) {
           const streams = archiveStreamsFor(hints.archiveId, meta.title || work.title, meta.files, wantVideo);
           if (streams.length) {
             return {

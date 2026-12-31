@@ -553,6 +553,8 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
     });
 
   try {
+    // The second attempt only starts when the first is taking long, so the API
+    // is not asked twice for a search that answers at once.
     const delayed = (): Promise<SearchResult> =>
       new Promise((resolve, reject) => {
         window.setTimeout(() => {
@@ -560,8 +562,8 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
             reject(new Error('aborted'));
             return;
           }
-          ask(0.15, 700).then(resolve, reject);
-        }, 2500);
+          ask(0.15, 650).then(resolve, reject);
+        }, 7000);
       });
     const result = await firstOf([ask(0.35, 800), delayed()]);
     if (!result) return { video: [], audio: [], offline: true };

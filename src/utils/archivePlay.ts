@@ -691,7 +691,7 @@ export async function freshNow(limit = 6): Promise<WorkItem[]> {
  * source. Nothing unplayable is ever returned: the caller may offer the first
  * one at once.
  */
-export async function findStreams(work: WorkItem): Promise<PlayableStream[]> {
+async function resolveStreams(work: WorkItem): Promise<PlayableStream[]> {
   if (!work || !String(work.title || '').trim()) return [];
   const wantVideo = work.kind === 'video';
   const musicRoom = !wantVideo && !/podcast|audiobook/i.test(work.typeLabel);
@@ -787,9 +787,25 @@ export async function findStreams(work: WorkItem): Promise<PlayableStream[]> {
   return merged;
 }
 
+// One resolution per work at a time: the search warms the best pick while the
+// work page asks for it, and both get the same answer.
+const inFlight = new Map<string, Promise<PlayableStream[]>>();
+
+export function findStreams(work: WorkItem): Promise<PlayableStream[]> {
+  const key = work?.id || String(work?.title || '');
+  const running = inFlight.get(key);
+  if (running) return running;
+  const job = resolveStreams(work).catch(() => [] as PlayableStream[]);
+  inFlight.set(key, job);
+  void job.finally(() => {
+    inFlight.delete(key);
+  });
+  return job;
+}
+
 /** Resolves in the background while a work page opens, so Play answers at once. */
 export function warmStreams(work: WorkItem): void {
   const cached = readCache(work.id);
   if (cached.length) return;
-  void findStreams(work).catch(() => {});
+  void findStreams(work);
 }

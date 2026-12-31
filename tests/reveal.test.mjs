@@ -223,7 +223,7 @@ test('every work resolves to a verified stream, so nothing unplayable is ever of
   const panel = await read('src/components/AiSearchPanel.tsx');
   assert.ok(panel.includes('cachedSearch') && panel.includes('warmStreams'), 'the panel does not reuse or warm its picks');
   const home = await read('src/components/LivingHome.tsx');
-  assert.ok(home.includes('freshNow') && home.includes('petros-art.home.v1'), 'the home does not cache or list playable works');
+  assert.ok(home.includes('freshNow') && home.includes('petros-art.home.v2'), 'the home does not cache or list playable works');
 });
 
 test('no dead page or unused component is left in the build', async () => {

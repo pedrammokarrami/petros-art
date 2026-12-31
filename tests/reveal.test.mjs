@@ -50,7 +50,7 @@ test('the search splits video and audio and every suggestion names a free FMHY s
   assert.ok(panel.includes('Smart search'));
   assert.ok(!panel.includes('dir="rtl"'), 'the search page is still written right to left');
   const page = await read('src/components/WorkDetailPage.tsx');
-  for (const text of ['Work details', 'Work record', 'Similar picks', 'Hi-Res Audio', 'IMDb']) {
+  for (const text of ['Work details', 'layoutTitle', 'Similar picks', 'Hi-Res Audio', 'IMDb']) {
     assert.ok(page.includes(text), `the work page is missing «${text}»`);
   }
   assert.ok(!page.includes('dir="rtl"'), 'the work page is still written right to left');

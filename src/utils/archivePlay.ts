@@ -27,7 +27,7 @@ const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const HINT_TIMEOUT_MS = 6000;
 const LOOKUP_TIMEOUT_MS = 8000;
-const CACHE_KEY = 'petros-art.streams.v3';
+const CACHE_KEY = 'petros-art.streams.v4';
 const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 function withTimeout(timeoutMs: number): { signal?: AbortSignal; done: () => void } {
@@ -782,10 +782,11 @@ async function resolveStreams(work: WorkItem): Promise<PlayableStream[]> {
     );
   }
 
-  // A cached source that is still verified comes first, so a repeat visit is instant.
+  // The surest match of this visit plays first; a source kept from an earlier
+  // visit follows as a fallback, so going back to a work is still quick.
   const merged: PlayableStream[] = [];
   const seen = new Set<string>();
-  for (const one of [...cached, ...ordered]) {
+  for (const one of [...ordered, ...cached]) {
     if (!one || !one.url || seen.has(one.url)) continue;
     seen.add(one.url);
     merged.push(one);

@@ -55,6 +55,7 @@ const AUDIO_DECK_TRACKS: AudioDeckPreset[] = [
 
 export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchNonce, setSearchNonce] = useState(0);
   const [sheetMode, setSheetMode] = useState<PetrosSheetMode>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<WorkItem[]>([]);
@@ -327,6 +328,8 @@ export default function App() {
               // Let the field go, so the keyboard closes and the panel opens steady.
               (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.blur();
               setSheetMode(null);
+              setDetailWork(null);
+              setSearchNonce((n) => n + 1);
               setSearchOpen(true);
             }}
             className="flex items-center gap-[2.3cqw]"
@@ -443,6 +446,7 @@ export default function App() {
             setSheetMode(null);
             setDetailWork(null);
             setSearchQuery(next);
+            setSearchNonce((n) => n + 1);
             setSearchOpen(true);
           }}
           onOpenWork={(work, startAt) => {
@@ -490,6 +494,7 @@ export default function App() {
           setSheetMode(null);
           setSearchQuery(next);
           setDetailWork(null);
+          setSearchNonce((n) => n + 1);
           setSearchOpen(true);
         }}
       />
@@ -497,6 +502,7 @@ export default function App() {
       {/* PETROS -ART AI SEARCH: results split into video and audio, each work opens its page */}
       {searchOpen && !detailWork ? (
         <AiSearchPanel
+          key={`${searchQuery}|${searchNonce}`}
           initialQuery={searchQuery}
           onOpen={(work, results) => {
             setSearchResults(results);

@@ -189,6 +189,22 @@ export function ArtDna({ onSearch }: { onSearch?: (query: string) => void }) {
           Clear positions
         </button>
       </div>
+
+      <p className="text-[10px] text-[#6f7986]" dir="ltr">
+        PETROS -ART · build {buildTag()}
+      </p>
     </div>
   );
+}
+
+// Which bundle this page is running, so a stale copy is easy to spot.
+function buildTag(): string {
+  try {
+    const script = document.querySelector('script[src*="/assets/index-"]');
+    const src = script?.getAttribute('src') || '';
+    const match = src.match(/index-([A-Za-z0-9_-]+)\.js/);
+    return match ? match[1] : 'dev';
+  } catch {
+    return 'dev';
+  }
 }

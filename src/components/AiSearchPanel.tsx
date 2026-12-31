@@ -35,7 +35,9 @@ export function AiSearchPanel({
   const [offline, setOffline] = useState(false);
   const [video, setVideo] = useState<WorkItem[]>([]);
   const [audio, setAudio] = useState<WorkItem[]>([]);
-  const [asked, setAsked] = useState('');
+  // The query the panel opened with is already asked, so the live typing
+  // effect does not run it a second time and abort the first answer.
+  const [asked, setAsked] = useState(initialQuery.trim());
   const runId = useRef(0);
   const abort = useRef<AbortController | null>(null);
   const warmed = useRef(new Set<string>());

@@ -487,10 +487,9 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
               role: 'user',
               content: [
                 `Subject: "${said}"`,
-                `Taste (orders the picks only): ${JSON.stringify({
-                  kinds: taste.kinds.slice(0, 4),
-                  titles: taste.titles.slice(0, 3),
-                })}`,
+                taste.kinds.length || taste.titles.length
+                  ? `The reader usually opens ${taste.kinds.slice(0, 4).join(', ') || 'many kinds of work'}. Order the picks for them; the subject stays "${said}".`
+                  : `The subject stays "${said}".`,
               ].join('\n'),
             },
           ],

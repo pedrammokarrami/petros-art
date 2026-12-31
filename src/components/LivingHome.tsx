@@ -124,8 +124,16 @@ export function LivingHome({
     void homePicks(`It is ${moment.mood.toLowerCase()} (${new Date().getHours()}:00). Pick works for this moment.${tasteLine}`)
       .then(async (answer) => {
         if (!alive) return;
-        const playable = await playableOnly(answer.works, 8).catch(() => [] as WorkItem[]);
+        let playable = await playableOnly(answer.works, 8).catch(() => [] as WorkItem[]);
         if (!alive) return;
+        // When too few of the AI's picks can really be played, the newest
+        // playable films of the Archive fill the row rather than leave it empty.
+        if (playable.length < 3) {
+          const extra = await freshNow(6).catch(() => [] as WorkItem[]);
+          if (!alive) return;
+          const seen = new Set(playable.map((one) => one.id));
+          playable = [...playable, ...extra.filter((one) => !seen.has(one.id))].slice(0, 6);
+        }
         if (playable.length) {
           const row = { text: answer.text, works: playable };
           setForYou(row);

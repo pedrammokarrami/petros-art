@@ -810,28 +810,46 @@ export async function freshNow(limit = 6): Promise<WorkItem[]> {
     if (!Array.isArray(docs)) return [];
     const works: WorkItem[] = [];
     const seen = new Set<string>();
-    for (const doc of docs as { identifier?: string; title?: string; year?: string | number }[]) {
-      const title = String(doc?.title || '').trim();
-      const identifier = String(doc?.identifier || '').trim();
-      if (!title || !identifier || seen.has(title.toLowerCase())) continue;
-      seen.add(title.toLowerCase());
-      const meta = await archiveFiles(identifier);
-      if (!archiveStreamsFor(identifier, meta.title || title, meta.files, true).length) continue;
-      const year = Number(doc?.year);
-      const work = toWorkItem(
-        {
-          title,
-          type: 'film',
-          year: Number.isFinite(year) && year > 1890 ? year : undefined,
-          genre: 'film',
-          source: 'archive',
-          reason: 'Newly added to the Internet Archive, free to play.',
-        },
-        'video',
-        works.length
+    const pool = (docs as { identifier?: string; title?: string; year?: string | number }[])
+      .map((doc) => ({
+        title: String(doc?.title || '').trim(),
+        identifier: String(doc?.identifier || '').trim(),
+        year: Number(doc?.year),
+      }))
+      .filter((one) => {
+        if (!one.title || !one.identifier) return false;
+        const key = one.title.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    // A few records are checked at a time, so the row fills in seconds.
+    const CHUNK = 4;
+    for (let at = 0; at < pool.length && works.length < limit; at += CHUNK) {
+      const chunk = pool.slice(at, at + CHUNK);
+      const answers = await Promise.all(
+        chunk.map(async (one) => {
+          const meta = await archiveFiles(one.identifier);
+          const playable = archiveStreamsFor(one.identifier, meta.title || one.title, meta.files, true).length > 0;
+          return playable ? one : null;
+        })
       );
-      if (work) works.push(work);
-      if (works.length >= limit) break;
+      for (const answer of answers) {
+        if (!answer || works.length >= limit) continue;
+        const work = toWorkItem(
+          {
+            title: answer.title,
+            type: 'film',
+            year: Number.isFinite(answer.year) && answer.year > 1890 ? answer.year : undefined,
+            genre: 'film',
+            source: 'archive',
+            reason: 'Newly added to the Internet Archive, free to play.',
+          },
+          'video',
+          works.length
+        );
+        if (work) works.push(work);
+      }
     }
     return works;
   } catch {

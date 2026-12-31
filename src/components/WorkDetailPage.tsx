@@ -13,7 +13,9 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { PlayableStream, findStreams } from '../utils/archivePlay';
+import { PlayableStream, findArchiveItem, findStreams } from '../utils/archivePlay';
+import { SUBTITLE_LANGUAGES, languageByCode } from '../data/subtitleLanguages';
+import { Cue, subtitlesFor } from '../utils/subtitles';
 import { WorkItem, rememberPick } from '../utils/petrosAiSearch';
 
 const WAVE_COUNT = 44;
@@ -103,6 +105,12 @@ export function WorkDetailPage({
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
   const [notice, setNotice] = useState('');
+  const [subOpen, setSubOpen] = useState(false);
+  const [subOn, setSubOn] = useState(false);
+  const [subLang, setSubLang] = useState('fa');
+  const [subCues, setSubCues] = useState<Cue[]>([]);
+  const [subStatus, setSubStatus] = useState('');
+  const [subLoading, setSubLoading] = useState(false);
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
   const shelfRef = useRef<HTMLDivElement>(null);
   const stream = queue[index] || null;
@@ -119,6 +127,10 @@ export function WorkDetailPage({
     setCurrent(0);
     setDuration(0);
     setNotice('');
+    setSubCues([]);
+    setSubOn(false);
+    setSubOpen(false);
+    setSubStatus('');
   }, [work.id]);
 
   useEffect(() => {
@@ -210,6 +222,62 @@ export function WorkDetailPage({
     });
   };
 
+  // Subtitles: the captions of the work are taken from the Archive item, then
+  // translated by the Petros AI into the language picked, and kept on the
+  // device so the same work opens with them again with no network.
+  const prepareSubtitles = async (code: string) => {
+    setSubLang(code);
+    setSubLoading(true);
+    setSubStatus('Finding subtitles for this work…');
+    try {
+      let identifier = stream?.identifier || '';
+      if (!identifier) {
+        const item = await findArchiveItem(work.title, work.kind === 'video');
+        identifier = item?.identifier || '';
+      }
+      if (!identifier) {
+        setSubCues([]);
+        setSubStatus('No subtitle source was found for this work.');
+        return;
+      }
+      const language = languageByCode(code) || SUBTITLE_LANGUAGES[0];
+      const { cues, fromMemory } = await subtitlesFor(
+        work.id,
+        identifier,
+        language,
+        (done, total) => {
+          if (done < total) setSubStatus(`Translating subtitles into ${language.name}… ${done}/${total}`);
+        },
+        work.title
+      );
+      if (!cues.length) {
+        setSubCues([]);
+        setSubStatus('This work has no caption file to translate.');
+        return;
+      }
+      setSubCues(cues);
+      setSubOn(true);
+      setSubStatus(
+        fromMemory
+          ? `Subtitles ready from this device — ${language.name}.`
+          : `Subtitles ready in ${language.name}, kept on this device.`
+      );
+      // Subtitles follow the direct player; an embed cannot be overlapped.
+      if (stream && stream.media === 'embed') {
+        const direct = queue.findIndex((one, i) => i > index && one.media !== 'embed');
+        if (direct > index) setIndex(direct);
+      }
+    } catch {
+      setSubStatus('The subtitles could not be prepared.');
+    } finally {
+      setSubLoading(false);
+    }
+  };
+
+  const liveCue = subOn
+    ? subCues.find((cue) => current >= cue.start && current <= cue.end) || null
+    : null;
+
   const scrollShelf = (direction: 1 | -1) => {
     const node = shelfRef.current;
     if (!node) return;
@@ -299,6 +367,12 @@ export function WorkDetailPage({
               </>
             ) : null}
 
+            {liveCue ? (
+              <div className="gd-subs" aria-live="polite">
+                {liveCue.translated || liveCue.text}
+              </div>
+            ) : null}
+
             <span className="gd-frame-tag">{work.typeLabel}</span>
 
             <button
@@ -343,8 +417,61 @@ export function WorkDetailPage({
             <Waveform hue={work.hue} playing={playing} />
             <div className="flex items-center justify-between gap-2">
               <span className="gd-pill-soft">Hi-Res Audio | Dolby Atmos • 4K HDR</span>
-              <span className="gd-pill-soft gd-pill-amber">{work.accessName}</span>
+              <div className="flex items-center gap-2">
+                <span className="gd-pill-soft gd-pill-amber">{work.accessName}</span>
+                <button
+                  type="button"
+                  className={`gd-cc ${subOn ? 'is-on' : ''}`}
+                  onClick={() => {
+                    setSubOpen((value) => !value);
+                    if (!subCues.length && !subLoading) void prepareSubtitles(subLang);
+                  }}
+                  aria-label="Subtitles in any language"
+                  aria-pressed={subOn}
+                >
+                  CC
+                </button>
+              </div>
             </div>
+            {subOpen ? (
+              <div className="gd-subs-panel">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold text-white">Subtitles</span>
+                  <button
+                    type="button"
+                    className="gd-pill-soft gd-pill-amber"
+                    onClick={() => setSubOn((value) => !value)}
+                    aria-pressed={subOn}
+                  >
+                    {subOn ? 'On' : 'Off'}
+                  </button>
+                </div>
+                <select
+                  className="gd-lang"
+                  value={subLang}
+                  aria-label="Subtitle language"
+                  onChange={(event) => void prepareSubtitles(event.target.value)}
+                >
+                  {SUBTITLE_LANGUAGES.map((language) => (
+                    <option key={language.code} value={language.code}>
+                      {language.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10.5px] text-[#8e99a8]">
+                  Captions come from the work's Archive record and are translated by Petros AI into the
+                  language you pick; every language is kept on this device.
+                </p>
+                {subLoading ? (
+                  <p className="gd-notice flex items-center gap-2">
+                    <span className="gd-spin" aria-hidden="true" />
+                    {subStatus}
+                  </p>
+                ) : subStatus ? (
+                  <p className="gd-notice">{subStatus}</p>
+                ) : null}
+              </div>
+            ) : null}
             {notice ? (
               <p className="gd-notice" role="status">
                 {notice}

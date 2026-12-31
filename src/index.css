@@ -701,6 +701,71 @@
   color: #c9b18a;
 }
 
+.gd-cc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #cfd9e4;
+  background: linear-gradient(180deg, rgba(58, 68, 82, 0.62), rgba(18, 23, 31, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.gd-cc.is-on {
+  color: #1b1206;
+  background: linear-gradient(180deg, #f8dcb0, #e0a861 62%, #b87b3b);
+  border-color: rgba(245, 208, 156, 0.7);
+}
+
+.gd-subs-panel {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gd-lang {
+  width: 100%;
+  font-size: 14px;
+  color: #eef3f9;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(10, 14, 20, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* The line being said, over the picture, in the language that was picked. */
+.gd-subs {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 56px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 600;
+  text-align: center;
+  color: #fff;
+  background: rgba(4, 7, 12, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+  z-index: 3;
+}
+
 .gd-source {
   display: inline-flex;
   align-items: center;

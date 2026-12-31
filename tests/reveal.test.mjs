@@ -90,6 +90,26 @@ test('the app behaves like a native shell: no zoom on typing, an instant answer,
   assert.ok(search.includes('4 to 6 items in each'), 'the search still caps the answer');
 });
 
+test('subtitles reach every language through the Petros AI and stay on the device', async () => {
+  const languages = await read('src/data/subtitleLanguages.ts');
+  const count = (languages.match(/code: '/g) || []).length;
+  assert.ok(count >= 60, `only ${count} subtitle languages are offered`);
+  const subs = await read('src/utils/subtitles.ts');
+  assert.ok(subs.includes('https://aipetros.xyz/v1'));
+  assert.ok(subs.includes("MODEL = 'petros-auto'"));
+  assert.ok(subs.includes('parseCaptions'), 'no caption parser');
+  assert.ok(subs.includes('archive.org/metadata/'), 'no captions from the work record');
+  assert.ok(subs.includes('localStorage') && subs.includes('petros-art.subtitles'), 'no device memory');
+  assert.ok(subs.includes('translateCues'));
+  const page = await read('src/components/WorkDetailPage.tsx');
+  assert.ok(page.includes('SUBTITLE_LANGUAGES'));
+  assert.ok(page.includes('subtitlesFor'));
+  assert.ok(page.includes('gd-subs'));
+  assert.ok(page.includes('aria-label="Subtitle language"'));
+  const css = await read('src/index.css');
+  assert.ok(css.includes('.gd-subs') && css.includes('.gd-lang') && css.includes('.gd-cc'));
+});
+
 test('the reveal timeline keeps the designed stagger windows', () => {
   const expected = {
     ambience: [0, 350],

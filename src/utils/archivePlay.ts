@@ -16,6 +16,8 @@ export interface PlayableStream {
   /** The file URL for an Archive stream, or the embed URL for YouTube. */
   url: string;
   label: string;
+  /** The Internet Archive item the stream belongs to, when there is one. */
+  identifier?: string;
 }
 
 const SEARCH_TIMEOUT_MS = 12000;
@@ -124,6 +126,22 @@ function candidates(files: ArchiveFile[], identifier: string, wantVideo: boolean
   );
 }
 
+/** The best Internet Archive item for a work, so subtitles can be found on it. */
+export async function findArchiveItem(
+  title: string,
+  wantVideo: boolean
+): Promise<{ identifier: string; title: string } | null> {
+  const said = String(title || '').trim();
+  if (!said) return null;
+  const docs = await archiveSearch(said, wantVideo);
+  for (const doc of docs) {
+    const identifier = String(doc?.identifier || '').trim();
+    if (!identifier) continue;
+    return { identifier, title: String(doc?.title || identifier) };
+  }
+  return null;
+}
+
 /**
  * The streams to try for a work, in order. The first two come from the Internet
  * Archive; the last is a YouTube search embed, which plays when the Archive has
@@ -147,10 +165,17 @@ export async function findStreams(title: string, wantVideo: boolean): Promise<Pl
       media: 'embed',
       url: `https://archive.org/embed/${encodeURIComponent(identifier)}`,
       label,
+      identifier,
     });
     for (const url of candidates(files, identifier, wantVideo)) {
       const isVideo = /\.(mp4|webm|ogv|m4v|mov)$/i.test(url);
-      queue.push({ kind: 'archive', media: isVideo ? 'video' : 'audio', url, label });
+      queue.push({
+        kind: 'archive',
+        media: isVideo ? 'video' : 'audio',
+        url,
+        label,
+        identifier,
+      });
     }
   }
   const embed = `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(said)}`;

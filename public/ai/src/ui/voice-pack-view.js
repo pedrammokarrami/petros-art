@@ -272,6 +272,9 @@ function buildView() {
     statusEl.textContent = 'Checking what this device already holds…';
     card.dataset.state = 'checking';
 
+    // A second language asked for while this card is open takes over: whatever
+    // was waiting before is answered with nothing instead of waiting forever.
+    finish(null);
     const promise = new Promise((resolve) => { settle = resolve; });
 
     let state;

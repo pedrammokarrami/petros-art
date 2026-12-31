@@ -23,13 +23,17 @@ export interface PlayableStream {
   identifier?: string;
   /** The page of this stream on its own source, for a player that will not embed. */
   link?: string;
+  /** The picture quality this option plays at, when the source tells us. */
+  quality?: string;
+  /** The same quality as a number of lines, for sorting the best first. */
+  height?: number;
 }
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const HINT_TIMEOUT_MS = 6000;
 const LOOKUP_TIMEOUT_MS = 8000;
-const CACHE_KEY = 'petros-art.streams.v6';
+const CACHE_KEY = 'petros-art.streams.v7';
 const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 function withTimeout(timeoutMs: number): { signal?: AbortSignal; done: () => void } {
@@ -149,13 +153,20 @@ function durationSecOf(work: WorkItem): number {
   return hours * 3600 + minutes * 60;
 }
 
-/** How sure we are that a candidate is the work itself, 0..~1.4. */
-function candidateScore(work: WorkItem, title: string, seconds: number, wantVideo: boolean): number {
+/** How sure we are that a candidate is the work itself, and how well it looks. */
+function candidateScore(
+  work: WorkItem,
+  title: string,
+  seconds: number,
+  wantVideo: boolean,
+  height = 0,
+  views = 0
+): number {
   const similarity = titleScore(work.title, title);
   // The work's own title, nothing more, is always the best match.
   let score = similarity + (similarity >= 0.98 ? 0.12 : 0);
   if (CLIP_MARK.test(title)) score -= 0.15;
-  if (SIDE_PIECE.test(title)) score -= wantVideo ? 0.1 : 0.05;
+  if (SIDE_PIECE.test(title)) score -= wantVideo ? 0.18 : 0.05;
   const wanted = durationSecOf(work);
   if (wantVideo && wanted > 600 && seconds > 60) {
     const fit = 1 - Math.min(1, Math.abs(seconds - wanted) / Math.max(wanted, 600));
@@ -164,8 +175,23 @@ function candidateScore(work: WorkItem, title: string, seconds: number, wantVide
     // With no length to compare against, a long upload beats a short clip.
     score += Math.min(0.2, seconds / 9000);
   }
+  // A few seconds of a film is a clip, never the film.
+  if (wantVideo && seconds > 0 && seconds < 180) score -= 0.12;
   if (!wantVideo && seconds > 60) score += 0.15;
+  // Better picture first, then what other people actually watched.
+  if (wantVideo) score += qualityBonus(height);
+  if (views > 0) score += Math.min(0.06, Math.log10(views + 1) / 100);
   return score;
+}
+
+/** How much a better picture is worth when two sources carry the same work. */
+function qualityBonus(height: number): number {
+  if (height >= 2160) return 0.3;
+  if (height >= 1080) return 0.26;
+  if (height >= 720) return 0.2;
+  if (height >= 480) return 0.12;
+  if (height >= 360) return 0.05;
+  return 0;
 }
 
 // ------------------------------------------------------------- the AI hints
@@ -247,6 +273,9 @@ interface ArchiveFile {
   name?: string;
   format?: string;
   size?: string;
+  height?: string | number;
+  width?: string | number;
+  length?: string;
 }
 
 const VIDEO_FORMATS = ['h.264', 'mpeg4', '512kb mpeg4', 'ogg video', 'webm', 'h.264 ia'];
@@ -319,22 +348,49 @@ async function archiveFiles(identifier: string): Promise<{ title: string; files:
   }
 }
 
-function directCandidates(files: ArchiveFile[], identifier: string, wantVideo: boolean): string[] {
+// How many lines of picture a file carry, when the record says so.
+function heightOf(file: ArchiveFile): number {
+  const height = Number(file?.height) || 0;
+  if (height > 0) return height;
+  const format = String(file?.format || '').toLowerCase();
+  if (format.includes('1080')) return 1080;
+  if (format.includes('720')) return 720;
+  if (format.includes('480')) return 480;
+  if (format.includes('512kb') || format.includes('mpeg4')) return 240;
+  return 0;
+}
+
+function qualityLabel(height: number): string {
+  if (!height) return '';
+  if (height >= 2160) return '4K';
+  if (height >= 1080) return '1080p';
+  if (height >= 720) return '720p';
+  if (height >= 480) return '480p';
+  return '360p';
+}
+
+interface DirectCandidate {
+  url: string;
+  height: number;
+}
+
+function directCandidates(files: ArchiveFile[], identifier: string, wantVideo: boolean): DirectCandidate[] {
   const ranked = files
     .map((file) => {
       const name = String(file?.name || '');
       if (!name || /\.(torrent|xml|zip|json|sfv|md5|srt|vtt)$/i.test(name)) return null;
       const score = formatScore(String(file?.format || ''), wantVideo);
       if (!score) return null;
-      return { name, score, size: Number(file?.size) || 0 };
+      return { name, score, size: Number(file?.size) || 0, height: heightOf(file) };
     })
-    .filter((one): one is { name: string; score: number; size: number } => Boolean(one))
-    // Among files of the same kind the smaller one starts playing sooner.
-    .sort((a, b) => b.score - a.score || a.size - b.size)
-    .slice(0, 2);
-  return ranked.map(
-    (one) => `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(one.name)}`
-  );
+    .filter((one): one is { name: string; score: number; size: number; height: number } => Boolean(one))
+    // The best picture first; among equals the smaller file starts playing sooner.
+    .sort((a, b) => b.height - a.height || b.score - a.score || a.size - b.size)
+    .slice(0, 3);
+  return ranked.map((one) => ({
+    url: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(one.name)}`,
+    height: one.height,
+  }));
 }
 
 function archiveStreamsFor(
@@ -346,6 +402,7 @@ function archiveStreamsFor(
   const playable = files.filter((file) => formatScore(String(file?.format || ''), wantVideo) > 0);
   if (!playable.length) return [];
   const label = `Internet Archive · ${itemTitle || identifier}`;
+  const best = playable.reduce((top, file) => Math.max(top, heightOf(file)), 0);
   const streams: PlayableStream[] = [
     // The Archive's own embed player first: it seeks and starts on every
     // browser, without the file ever crossing origins.
@@ -356,17 +413,21 @@ function archiveStreamsFor(
       label,
       identifier,
       link: `https://archive.org/details/${encodeURIComponent(identifier)}`,
+      quality: best ? qualityLabel(best) : 'auto',
+      height: best || undefined,
     },
   ];
-  for (const url of directCandidates(files, identifier, wantVideo)) {
-    const isVideo = /\.(mp4|webm|ogv|m4v|mov)$/i.test(url);
+  for (const candidate of directCandidates(files, identifier, wantVideo)) {
+    const isVideo = /\.(mp4|webm|ogv|m4v|mov)$/i.test(candidate.url);
     streams.push({
       kind: 'archive',
       media: isVideo ? 'video' : 'audio',
-      url,
+      url: candidate.url,
       label,
       identifier,
       link: `https://archive.org/details/${encodeURIComponent(identifier)}`,
+      quality: qualityLabel(candidate.height) || undefined,
+      height: candidate.height || undefined,
     });
   }
   return streams;
@@ -379,6 +440,9 @@ interface DailymotionItem {
   title?: string;
   duration?: number;
   allow_embed?: boolean;
+  height?: number;
+  width?: number;
+  views_total?: number;
 }
 
 async function dailymotionSearch(query: string): Promise<DailymotionItem[]> {
@@ -386,7 +450,7 @@ async function dailymotionSearch(query: string): Promise<DailymotionItem[]> {
   if (!said) return [];
   const params = new URLSearchParams({
     search: said,
-    fields: 'id,title,duration,allow_embed',
+    fields: 'id,title,duration,allow_embed,height,width,views_total',
     limit: '12',
   });
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
@@ -416,7 +480,14 @@ function pickVideo(
     if (item?.allow_embed === false) continue;
     // Only an upload whose title names this very work may be played.
     if (!isExactWork(work.title, title, allowExtraFor(wantVideo))) continue;
-    const score = candidateScore(work, title, Number(item?.duration) || 0, wantVideo);
+    const score = candidateScore(
+      work,
+      title,
+      Number(item?.duration) || 0,
+      wantVideo,
+      Number(item?.height) || 0,
+      Number(item?.views_total) || 0
+    );
     if (score < 0.5) continue;
     if (!best || score > best.score) best = { item, score };
   }
@@ -482,6 +553,7 @@ async function deezerStream(query: string, work: WorkItem): Promise<PlayableStre
         media: 'audio',
         url: preview,
         label: `Deezer 30-second preview · ${title}`,
+        quality: '30s preview',
       },
     ];
   }
@@ -648,7 +720,13 @@ async function archivePick(work: WorkItem, query?: string): Promise<ArchivePick 
     if (meta.title && !isExactWork(work.title, meta.title, extra)) continue;
     const streams = archiveStreamsFor(identifier, title, meta.files, wantVideo);
     if (!streams.length) continue;
-    return { identifier, title, streams, score: entry.score };
+    const bestHeight = streams.reduce((top, one) => Math.max(top, one.height || 0), 0);
+    return {
+      identifier,
+      title,
+      streams,
+      score: entry.score + (wantVideo ? qualityBonus(bestHeight) : 0),
+    };
   }
   return null;
 }
@@ -830,6 +908,8 @@ async function resolveStreams(work: WorkItem, fast = false): Promise<PlayableStr
             url: `https://www.dailymotion.com/embed/video/${id}`,
             label: `Dailymotion · ${String(picked?.item?.title || work.title)}`,
             link: `https://www.dailymotion.com/video/${id}`,
+            quality: qualityLabel(Number(picked?.item?.height) || 0) || 'auto',
+            height: Number(picked?.item?.height) || undefined,
           },
         ],
       };
@@ -839,29 +919,31 @@ async function resolveStreams(work: WorkItem, fast = false): Promise<PlayableStr
     hints.youtubeId ? youtubeStream(hints.youtubeId, work) : Promise.resolve([] as PlayableStream[]),
   ]);
 
-  const ordered: PlayableStream[] = [];
+  // The groups are ordered by how surely they are this work; inside a group
+  // the best picture comes first, and every option stays on the page.
+  const byQuality = (list: PlayableStream[]): PlayableStream[] =>
+    [...list].sort((a, b) => (b.height || 0) - (a.height || 0));
+  const groups: { rank: number; streams: PlayableStream[] }[] = [];
   const archiveStreams = archive?.streams || [];
   const archiveSure = archive ? archive.score : 0;
   const videoSure = video.score;
   if (wantVideo) {
-    // The source whose match is surest plays first; the others follow as a
-    // fallback and as a choice of source on the page.
-    if (videoSure > archiveSure) {
-      ordered.push(...video.streams, ...archiveStreams.slice(0, 3));
-    } else {
-      ordered.push(...archiveStreams.slice(0, 3), ...video.streams);
-    }
-    ordered.push(...commons, ...youtube);
+    groups.push({ rank: videoSure, streams: byQuality(video.streams) });
+    groups.push({ rank: archiveSure, streams: byQuality(archiveStreams.slice(0, 4)) });
+    groups.push({ rank: 0.4, streams: byQuality(commons) });
+    groups.push({ rank: 0.3, streams: byQuality(youtube) });
   } else {
     // Music and podcasts play their whole length first; the 30-second Deezer
     // preview comes after the full recordings, and YouTube last.
-    if (videoSure > archiveSure) {
-      ordered.push(...video.streams, ...archiveStreams.slice(0, 3));
-    } else {
-      ordered.push(...archiveStreams.slice(0, 3), ...video.streams);
-    }
-    ordered.push(...deezer, ...youtube);
+    groups.push({ rank: archiveSure, streams: byQuality(archiveStreams.slice(0, 4)) });
+    groups.push({ rank: videoSure, streams: byQuality(video.streams) });
+    groups.push({ rank: 0.35, streams: byQuality(deezer) });
+    groups.push({ rank: 0.3, streams: byQuality(youtube) });
   }
+  const ordered = groups
+    .filter((group) => group.streams.length)
+    .sort((a, b) => b.rank - a.rank)
+    .flatMap((group) => group.streams);
 
   // The surest match of this visit plays first; a source kept from an earlier
   // visit follows as a fallback, so going back to a work is still quick.

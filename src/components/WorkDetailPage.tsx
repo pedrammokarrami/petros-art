@@ -550,10 +550,12 @@ export function WorkDetailPage({
   const ratio = duration ? current / duration : 0;
   const totalLabel = duration ? clock(duration) : work.durationLabel || '—';
   const kindLine = `${work.typeLabel} · ${work.genre || (work.kind === 'audio' ? 'audio' : 'video')}`;
-  // One chip per source that answered, so another source is one tap away.
+  // Every source and every quality that answered, the best picture first, so
+  // each work carries all its options on its own page.
   const sourceChoices = queue
-    .map((one, at) => ({ kind: one.kind, index: at }))
-    .filter((one, at, all) => all.findIndex((other) => other.kind === one.kind) === at);
+    .map((one, at) => ({ stream: one, index: at }))
+    .filter((one, at, all) => all.findIndex((other) => other.stream.url === one.stream.url) === at)
+    .slice(0, 6);
 
   return (
     <div
@@ -968,11 +970,11 @@ export function WorkDetailPage({
                 )}
               </div>
             ) : null}
-            {sourceChoices.length > 1 ? (
+            {sourceChoices.length > 0 ? (
               <div className="gd-controls" role="group" aria-label="Playback source">
                 {sourceChoices.map((choice) => (
                   <button
-                    key={choice.kind}
+                    key={`${choice.stream.kind}-${choice.stream.url}`}
                     type="button"
                     className={`gd-pill-soft ${choice.index === index ? 'gd-pill-amber' : ''}`}
                     aria-pressed={choice.index === index}
@@ -981,7 +983,8 @@ export function WorkDetailPage({
                       setIndex(choice.index);
                     }}
                   >
-                    {SOURCE_NAMES[choice.kind] || choice.kind}
+                    {SOURCE_NAMES[choice.stream.kind] || choice.stream.kind}
+                    {choice.stream.quality ? ` · ${choice.stream.quality}` : ''}
                   </button>
                 ))}
               </div>

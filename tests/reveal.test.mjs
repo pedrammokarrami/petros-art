@@ -254,6 +254,18 @@ test('a source is played only when its title is the work itself', async () => {
   assert.ok(play.includes('isExactWork(work.title, meta.title, allowExtraFor(wantVideo))'), 'an AI-suggested record is trusted unchecked');
 });
 
+test('the best picture is preferred and every quality stays on the work page', async () => {
+  const play = await read('src/utils/archivePlay.ts');
+  assert.ok(play.includes('function qualityBonus'), 'better pictures are not preferred');
+  assert.ok(play.includes('id,title,duration,allow_embed,height,width,views_total'), 'Dailymotion quality is not asked for');
+  assert.ok(play.includes('qualityLabel('), 'no quality is named for an option');
+  assert.ok(play.includes('byQuality'), 'the options of a source are not sorted by picture quality');
+  assert.ok(play.includes("quality: qualityLabel(candidate.height) || undefined"), 'an Archive file is offered without its quality');
+  const page = await read('src/components/WorkDetailPage.tsx');
+  assert.ok(page.includes('choice.stream.quality'), 'the work page does not name the quality of each option');
+  assert.ok(page.includes("aria-label=\"Playback source\""), 'the work page has no list of options');
+});
+
 test('no dead page or unused component is left in the build', async () => {
   const publicFiles = await readdir(path.join(root, 'public'));
   assert.ok(!publicFiles.includes('mockup.html'), 'the old mockup page is still published');

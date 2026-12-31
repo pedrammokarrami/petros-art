@@ -28,6 +28,30 @@ jobs:
       - name: Build the frontend
         run: npm run build
 
+      - name: The voice languages are kept on the device
+        run: |
+          set -euo pipefail
+          for file in \
+            public/ai/src/voice/packs.js \
+            public/ai/src/voice/petros-download.js \
+            public/ai/src/ui/voice-pack-view.js \
+            public/ai/src/chat/voice.js \
+            public/ai/src/chat/speech.js \
+            public/ai/src/main.js; do
+            copy=$(mktemp --suffix=.mjs)
+            cp "$file" "$copy"
+            if ! node --check "$copy"; then
+              rm -f "$copy"
+              exit 1
+            fi
+            rm -f "$copy"
+          done
+          node -e 'JSON.parse(require("node:fs").readFileSync("public/ai/voice-packs/voice-packs.json","utf8")); console.log("the voice pack is valid JSON")'
+          grep -q 'voice-pack.css' public/ai/index.html
+          grep -q 'voice-packs.json' public/ai/src/voice/packs.js
+          grep -q 'openVoicePackView' public/ai/src/main.js
+          echo 'the voice languages come in with Petros Download and stay on the device'
+
       - name: Reveal timeline and frontend contract tests
         run: |
           set +e

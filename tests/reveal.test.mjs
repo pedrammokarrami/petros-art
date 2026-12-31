@@ -241,6 +241,19 @@ test('only works that really play are listed', async () => {
   assert.ok(home.includes('playableOnly(works, 4)'), 'the live row is not checked');
 });
 
+test('a source is played only when its title is the work itself', async () => {
+  const play = await read('src/utils/archivePlay.ts');
+  assert.ok(play.includes('function isExactWork'), 'there is no exact-identity check');
+  assert.ok(play.includes('function distinctive'), 'the words that name a work are not told from upload words');
+  assert.ok(play.includes('!isExactWork(work.title, title, allowExtraFor(wantVideo))'), 'Dailymotion may play another video');
+  assert.ok(play.includes('!isExactWork(work.title, title, 2)'), 'Deezer may play another song');
+  assert.ok(play.includes('!isExactWork(work.title, title, 0)'), 'Wikimedia may play another video');
+  assert.ok(play.includes('!isExactWork(work.title, title, 1)'), 'YouTube may play another video');
+  assert.ok(play.includes('isExactWork(work.title, meta.title, extra)'), 'an Archive record with another title may be played');
+  assert.ok(play.includes('isExactWork(work.title, String(doc?.title'), 'an Archive search hit with another title may be played');
+  assert.ok(play.includes('isExactWork(work.title, meta.title, allowExtraFor(wantVideo))'), 'an AI-suggested record is trusted unchecked');
+});
+
 test('no dead page or unused component is left in the build', async () => {
   const publicFiles = await readdir(path.join(root, 'public'));
   assert.ok(!publicFiles.includes('mockup.html'), 'the old mockup page is still published');

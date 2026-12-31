@@ -91,6 +91,61 @@ const SIDE_PIECE = /\b(trailer|teaser|clip|interview|review|reaction|commentary|
 /** Hashtags and long identifier-like tokens: a clip, not the work. */
 const CLIP_MARK = /#|\b[A-Za-z0-9]{8,}\b/;
 
+// ------------------------------------------------------------- exact identity
+// A source may only be played when its title names this very work. An upload
+// called "Lax Inception" is not the film "Inception", and "The Matrix Reloaded"
+// is another film, so neither may ever be played in its place.
+
+/** Words that sit beside a title without naming another work. */
+const NEUTRAL = new Set([
+  'the', 'a', 'an', 'of', 'and', 'in', 'on', 'to', 'for', 'with', 'de', 'la', 'le', 'el', 'los', 'las', 'y',
+  'official', 'officiel', 'oficial', 'trailer', 'trailers', 'teaser', 'teasers', 'full', 'movie', 'movies',
+  'film', 'films', 'video', 'videos', 'clip', 'clips', 'hd', 'hq', '4k', '8k', '1080p', '720p', '2160p', '480p',
+  '360p', 'remaster', 'remastered', 'remasterizado', 'version', 'versi', 'original', 'complete', 'ep', 'episode',
+  'season', 's', 'music', 'audio', 'lyric', 'lyrics', 'letra', 'sub', 'subtitulado', 'subtitled', 'espanol',
+  'spanish', 'english', 'eng', 'vo', 'vf', 'vostfr', 'live', 'concert', 'show', 'track', 'album', 'song',
+  'soundtrack', 'ost', 'edit', 'mix', 'mv', 'hdr', 'x264', 'x265', 'hevc', 'aac', 'mp4', 'webm', 'ogv', 'ogg',
+  'avi', 'mkv', 'file', 'web', 'rip', 'webrip', 'bluray', 'brrip', 'quality', 'stereo', 'mono',
+]);
+
+/** The words of a title that name the work itself: no small word, year or upload word. */
+function distinctive(text: string): string[] {
+  return tokens(text).filter((one) => {
+    if (NEUTRAL.has(one)) return false;
+    if (/^\d{4}$/.test(one)) return false;
+    return true;
+  });
+}
+
+/**
+ * True when the candidate is this very work: every word of its title is there
+ * and the candidate adds no other subject. A song may carry its artist's name
+ * beside the title, so it is allowed that one name; anything else means the
+ * player would be playing the wrong thing.
+ */
+function isExactWork(want: string, got: string, allowExtra = 0): boolean {
+  const wanted = distinctive(want).length ? distinctive(want) : tokens(want);
+  if (!wanted.length) return false;
+  const have = tokens(got);
+  if (!have.length) return false;
+  const haveSet = new Set(have);
+  const carries = (one: string) =>
+    haveSet.has(one) || have.some((other) => one.length >= 4 && other.startsWith(one));
+  if (!wanted.every(carries)) return false;
+  const extra = distinctive(got).filter(
+    (one) =>
+      !wanted.some(
+        (word) => word === one || (word.length >= 4 && one.startsWith(word)) || (one.length >= 4 && word.startsWith(one))
+      )
+  );
+  return extra.length <= allowExtra;
+}
+
+function allowExtraFor(wantVideo: boolean): number {
+  // A song is usually listed with its artist beside it; a film is its own title.
+  return wantVideo ? 0 : 2;
+}
+
 function durationSecOf(work: WorkItem): number {
   const label = String(work.durationLabel || '').toLowerCase();
   const hours = Number(label.match(/(\d+)\s*h/)?.[1] || 0);
@@ -365,7 +420,8 @@ function pickVideo(
     if (!/^[A-Za-z0-9]{4,20}$/.test(id) || !title) continue;
     // A video the uploader does not allow to be embedded would show a dead frame.
     if (item?.allow_embed === false) continue;
-    if (titleScore(work.title, title) < 0.5) continue;
+    // Only an upload whose title names this very work may be played.
+    if (!isExactWork(work.title, title, allowExtraFor(wantVideo))) continue;
     const score = candidateScore(work, title, Number(item?.duration) || 0, wantVideo);
     if (score < 0.5) continue;
     if (!best || score > best.score) best = { item, score };
@@ -424,7 +480,8 @@ async function deezerStream(query: string, work: WorkItem): Promise<PlayableStre
     const preview = String(track?.preview || '').trim();
     const title = `${String(track?.title || '')} ${String(track?.artist?.name || '')}`.trim();
     if (!/^https:\/\//.test(preview) || !title) continue;
-    if (titleScore(work.title, title) < 0.55) continue;
+    // The track has to be this work; the artist's name may sit beside it.
+    if (!isExactWork(work.title, title, 2)) continue;
     return [
       {
         kind: 'deezer',
@@ -468,7 +525,7 @@ async function commonsStreams(work: WorkItem): Promise<PlayableStream[]> {
       const url = String(info?.url || '');
       const mime = String(info?.mime || '');
       if (!/^https:\/\//.test(url) || !/^video\/(webm|mp4|ogg)/.test(mime)) continue;
-      if (titleScore(work.title, title) < 0.6) continue;
+      if (!isExactWork(work.title, title, 0)) continue;
       return [
         {
           kind: 'commons',
@@ -503,7 +560,7 @@ async function youtubeStream(id: string, work: WorkItem): Promise<PlayableStream
     const body = await response.json();
     const title = String(body?.title || '');
     const author = String(body?.author_name || '');
-    if (titleScore(work.title, title) < 0.5 && titleScore(work.title, author) < 0.5) return [];
+    if (!isExactWork(work.title, title, 1) && !isExactWork(work.title, author, 1)) return [];
     return [
       {
         kind: 'youtube',
@@ -571,8 +628,11 @@ async function archivePick(work: WorkItem, query?: string): Promise<ArchivePick 
   const said = String(query || work.title || '').trim();
   if (!said) return null;
   const wantVideo = work.kind === 'video';
+  const extra = allowExtraFor(wantVideo);
   const docs = await archiveSearch(said, wantVideo);
   const ranked = docs
+    // An item whose title names another subject is never this work.
+    .filter((doc) => isExactWork(work.title, String(doc?.title || ''), extra))
     .map((doc) => {
       const title = String(doc?.title || '');
       const similarity = titleScore(work.title, title);
@@ -590,7 +650,8 @@ async function archivePick(work: WorkItem, query?: string): Promise<ArchivePick 
     if (!identifier) continue;
     const meta = await archiveFiles(identifier);
     const title = meta.title || String(entry.doc?.title || identifier);
-    if (titleScore(work.title, title) < 0.55) continue;
+    // The record's own title has to be this work too, not only the search hit.
+    if (meta.title && !isExactWork(work.title, meta.title, extra)) continue;
     const streams = archiveStreamsFor(identifier, title, meta.files, wantVideo);
     if (!streams.length) continue;
     return { identifier, title, streams, score: entry.score };
@@ -738,7 +799,13 @@ async function resolveStreams(work: WorkItem, fast = false): Promise<PlayableStr
     (async (): Promise<ArchivePick | null> => {
       if (hints.archiveId) {
         const meta = await archiveFiles(hints.archiveId);
-        if (meta.files.length && (titleScore(work.title, meta.title) >= 0.55 || !meta.title)) {
+        // The AI's own suggestion is checked the same way: its title must be
+        // this work, never something it only talks about.
+        if (
+          meta.files.length &&
+          meta.title &&
+          isExactWork(work.title, meta.title, allowExtraFor(wantVideo))
+        ) {
           const streams = archiveStreamsFor(hints.archiveId, meta.title || work.title, meta.files, wantVideo);
           if (streams.length) {
             return {

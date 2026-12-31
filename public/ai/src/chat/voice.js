@@ -38,12 +38,12 @@ function toBase64(blob) {
 }
 
 export async function transcribeVoice(blob, type, { language = 'auto', signal } = {}) {
-  if (!blob) return '';
+  if (!blob) return { text: '', language: '' };
   const data = await toBase64(blob);
   const prompt = [
     'Transcribe exactly what is said in this recording.',
     language && language !== 'auto' ? `The language is likely ${language}.` : 'Detect the language from the speech.',
-    'Reply with the transcript only.',
+    'Answer with JSON only, no other words: {"text":"<the transcript>","language":"<ISO 639-1 code of the language that was spoken>"}.',
   ].join(' ');
 
   let response;
@@ -77,6 +77,24 @@ export async function transcribeVoice(blob, type, { language = 'auto', signal } 
     throw new Error(body.error?.message || body.detail || `the voice service answered ${response.status}`);
   }
   const body = await response.json().catch(() => null);
-  const text = body?.choices?.[0]?.message?.content;
-  return typeof text === 'string' ? text.trim() : '';
+  const answer = body?.choices?.[0]?.message?.content;
+  if (typeof answer !== 'string') return { text: '', language: '' };
+  const said = answer.trim();
+  // The answer is asked for as JSON so the language comes with the words; a
+  // model that answers in words alone still gives the transcript, and its
+  // language stays unknown rather than being guessed.
+  try {
+    const start = said.indexOf('{');
+    const end = said.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      const parsed = JSON.parse(said.slice(start, end + 1));
+      return {
+        text: String(parsed.text || '').trim(),
+        language: String(parsed.language || '').trim().toLowerCase(),
+      };
+    }
+  } catch {
+    /* it was words, not JSON */
+  }
+  return { text: said, language: '' };
 }

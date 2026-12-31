@@ -80,7 +80,7 @@ test('the app behaves like a native shell: no zoom on typing, an instant answer,
   const search = await read('src/utils/petrosAiSearch.ts');
   assert.ok(search.includes('instantSuggestions'), 'no instant answer before the AI replies');
   assert.ok(search.includes('TIMEOUT_MS = 12000'), 'the search still waits too long');
-  assert.ok(search.includes('"video":[item'), 'the prompt is not the short one');
+  assert.ok(search.includes('"works":[item'), 'the prompt is not the one the Petros AI answers reliably');
   assert.ok(search.includes('firstOf'), 'the two attempts do not race for the fastest answer');
   const panel = await read('src/components/AiSearchPanel.tsx');
   assert.ok(panel.includes('Best pick'), 'the best pick is not marked');
@@ -88,7 +88,8 @@ test('the app behaves like a native shell: no zoom on typing, an instant answer,
   assert.ok(panel.includes('enterKeyHint="search"'));
   const sources = await read('src/data/fmhySources.ts');
   assert.ok((sources.match(/id: '/g) || []).length >= 16, 'the FMHY source list is too small');
-  assert.ok(search.includes('4 to 6 items in each'), 'the search still caps the answer');
+  assert.ok(search.includes('must hold ${count} different works'), 'the search does not ask for the works it shows');
+  assert.ok(search.includes('asksForMany'), 'a request for new works does not ask for ten');
 });
 
 test('subtitles reach every language through the Petros AI and stay on the device', async () => {

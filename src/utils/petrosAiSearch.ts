@@ -342,17 +342,19 @@ function buildWork(raw: Record<string, unknown>, fallbackKind: WorkKind, index: 
   };
 }
 
-function systemPrompt(): string {
+// The prompt shape the Petros AI answers most reliably: one list of works to
+// sort out here. A request for new or many works asks for more films and series.
+function asksForMany(query: string): boolean {
+  return /\b(new|latest|recent|top|best|many|more|ten|10|list)\b|جدید|تازه|بهترین|بیشتر|لیست/i.test(query);
+}
+
+function systemPrompt(count: number): string {
   const sites = FREE_SOURCES.map((one) => one.id).join('|');
   return [
-    'You are the search engine of PETROS -ART, a cultural media encyclopedia.',
-    `The subject decides every pick: real works that can be played or downloaded free on one of these FMHY sites: ${sites}.`,
-    'Split the answer into two lists: video (film, series, anime, documentary) and audio (music, podcast, audiobook, DJ set).',
-    'Both lists are required: 4 to 6 items in each, the single best pick first — when the request asks for new, latest, a count or many works, give exactly that many in the video list (up to 10).',
-    'The taste line only orders the picks, it never changes the subject.',
-    'Reply with ONLY a JSON object: {"video":[item,...],"audio":[item,...]}.',
-    'item = {"title":string,"type":"film|series|anime|documentary|music|album|track|podcast|audiobook|dj","year":number,"genre":string,"rating":number,"duration":string,"source":one id from the list above,"reason":string}.',
-    'Write "reason" (max 12 words) in English; titles keep their original name. Omit what you do not know. No links, no markdown, nothing outside the JSON.',
+    'You pick works for a reader of PETROS -ART, a cultural media encyclopedia.',
+    `Reply with ONLY a JSON object: {"text": string, "works": [item]} — the works list must hold ${count} different works, never fewer, the best first.`,
+    `item = {"title":string,"type":"film|series|anime|documentary|music|album|track|podcast|audiobook|dj","year":number,"genre":string,"rating":number,"duration":string,"source":"${sites}","reason":string}`,
+    'The text is one short English sentence; every reason is one short English sentence; titles keep their original name; only works that can be played or downloaded free. No links, nothing outside the JSON.',
   ].join(' ');
 }
 
@@ -464,6 +466,9 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
   if (signal?.aborted) return { video: [], audio: [], offline: false };
 
   const taste = readTaste();
+  const many = asksForMany(said);
+  const wantVideo = many ? 10 : 5;
+  const wantAudio = many ? 4 : 5;
 
   // Each attempt carries its own timer, so one slow answer never delays the
   // other; a request the visitor moved on from is aborted at once.
@@ -482,15 +487,14 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
           max_tokens: maxTokens,
           stream: false,
           messages: [
-            { role: 'system', content: systemPrompt() },
+            { role: 'system', content: systemPrompt(wantVideo + wantAudio) },
             {
               role: 'user',
-              content: [
-                `Subject: "${said}"`,
-                taste.kinds.length || taste.titles.length
-                  ? `The reader usually opens ${taste.kinds.slice(0, 4).join(', ') || 'many kinds of work'}. Order the picks for them; the subject stays "${said}".`
-                  : `The subject stays "${said}".`,
-              ].join('\n'),
+              content: `The reader searched for: ${said}. Give ${wantVideo} films or series and ${wantAudio} songs or podcasts about it.${
+                taste.kinds.length
+                  ? ` The reader usually opens ${taste.kinds.slice(0, 4).join(', ')}.`
+                  : ''
+              }`,
             },
           ],
         }),
@@ -502,21 +506,17 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
       const parsed = parseJsonObject(text);
       if (!parsed) throw new Error('the answer held no JSON');
 
-      const readList = (key: WorkKind): WorkItem[] => {
-        const raw = parsed[key];
-        if (!Array.isArray(raw)) return [];
-        return raw
-          .map((entry, index) =>
-            entry && typeof entry === 'object'
-              ? buildWork(entry as Record<string, unknown>, key, index)
-              : null
-          )
-          .filter((one): one is WorkItem => Boolean(one))
-          .slice(0, MAX_PER_KIND);
-      };
-
-      const video = readList('video');
-      const audio = readList('audio');
+      const raw = parsed.works;
+      const works = Array.isArray(raw) ? raw : [];
+      const built = works
+        .map((entry, index) =>
+          entry && typeof entry === 'object'
+            ? buildWork(entry as Record<string, unknown>, 'video', index)
+            : null
+        )
+        .filter((one): one is WorkItem => Boolean(one));
+      const video = built.filter((one) => one.kind === 'video').slice(0, MAX_PER_KIND);
+      const audio = built.filter((one) => one.kind === 'audio').slice(0, MAX_PER_KIND);
       if (!video.length && !audio.length) throw new Error('the answer named no work');
       if (video[0]) video[0].best = true;
       if (audio[0]) audio[0].best = true;
@@ -565,9 +565,9 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
         }, waitMs);
       });
     const result = await firstOf([
-      ask(0.35, 1200),
-      later(5000, 0.55, 1000),
-      later(9000, 0.2, 900),
+      ask(0.4, 1500),
+      later(5000, 0.55, 1300),
+      later(9000, 0.25, 1100),
     ]);
     if (!result) return { video: [], audio: [], offline: true };
     rememberSearch(said);

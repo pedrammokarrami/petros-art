@@ -273,8 +273,9 @@ export function WorkDetailPage({
         .catch(() => setPlaying(false));
     }
     const watchdog = window.setTimeout(() => {
-      if (element.readyState === 0) advance();
-    }, 9000);
+      // A file the browser cannot start at all moves on; a slow one gets its time.
+      if (element.error || element.readyState === 0) advance();
+    }, 15000);
     return () => window.clearTimeout(watchdog);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream]);

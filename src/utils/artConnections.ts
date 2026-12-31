@@ -184,9 +184,13 @@ export async function synopsisFor(work: WorkItem): Promise<string> {
   }
   const system = [
     'You are the librarian of PETROS -ART, a cultural media encyclopedia.',
-    `Tell the reader what ${work.title} is about in two short English sentences, plain and factual, with no spoilers and no lists.`,
+    'Tell the reader what this work is about in two short English sentences, plain and factual, with no spoilers and no lists.',
+    'Answer with the description only: never mention websites, streaming, searching or your own abilities.',
   ].join(' ');
-  const raw = await askPetros(system, workLine(work), 170);
+  const subject = `${work.title} (${work.typeLabel}${work.year ? `, ${work.year}` : ''}${
+    work.genre ? `, ${work.genre}` : ''
+  })`;
+  const raw = await askPetros(system, subject, 170);
   const text = String(raw || '').trim().slice(0, 400);
   if (text) {
     try {

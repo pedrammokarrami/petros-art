@@ -129,15 +129,9 @@ function isExactWork(want: string, got: string, allowExtra = 0): boolean {
   const have = tokens(got);
   if (!have.length) return false;
   const haveSet = new Set(have);
-  const carries = (one: string) =>
-    haveSet.has(one) || have.some((other) => one.length >= 4 && other.startsWith(one));
-  if (!wanted.every(carries)) return false;
-  const extra = distinctive(got).filter(
-    (one) =>
-      !wanted.some(
-        (word) => word === one || (word.length >= 4 && one.startsWith(word)) || (one.length >= 4 && word.startsWith(one))
-      )
-  );
+  // Every word of the title has to be there as it is: "Darkness" is not "Dark".
+  if (!wanted.every((one) => haveSet.has(one))) return false;
+  const extra = distinctive(got).filter((one) => !wanted.includes(one));
   return extra.length <= allowExtra;
 }
 

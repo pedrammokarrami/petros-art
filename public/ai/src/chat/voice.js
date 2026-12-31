@@ -37,7 +37,16 @@ function toBase64(blob) {
   });
 }
 
-export async function transcribeVoice(blob, type, { language = 'auto', signal } = {}) {
+// A recording that is never answered says so instead of holding the message
+// box at "Writing what was said…": the hearing has a deadline, and past it the
+// page has to be told that nothing is coming.
+const HEAR_TIMEOUT_MS = 30000;
+
+export async function transcribeVoice(
+  blob,
+  type,
+  { language = 'auto', signal, timeout = HEAR_TIMEOUT_MS } = {},
+) {
   if (!blob) return { text: '', language: '' };
   const data = await toBase64(blob);
   const prompt = [
@@ -46,55 +55,82 @@ export async function transcribeVoice(blob, type, { language = 'auto', signal } 
     'Answer with JSON only, no other words: {"text":"<the transcript>","language":"<ISO 639-1 code of the language that was spoken>"}.',
   ].join(' ');
 
-  let response;
-  try {
-    response = await fetch(`${apiBase()}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: 'petros-auto',
-        temperature: 0.1,
-        max_tokens: 400,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: prompt },
-              { type: 'input_audio', input_audio: { data, format: formatOf(type) } },
-            ],
-          },
-        ],
-      }),
-      signal,
-    });
-  } catch (error) {
-    if (error && error.name === 'AbortError') throw error;
-    throw new Error('The voice service is not reachable from this page.');
+  // One deadline covers the whole exchange — the recording going out and the
+  // answer being read — and the caller's own signal still stops it when asked.
+  const stop = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    stop.abort();
+  }, Math.max(1000, Number(timeout) || HEAR_TIMEOUT_MS));
+  const relay = () => stop.abort();
+  if (signal) {
+    if (signal.aborted) stop.abort();
+    else signal.addEventListener('abort', relay, { once: true });
   }
 
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error?.message || body.detail || `the voice service answered ${response.status}`);
-  }
-  const body = await response.json().catch(() => null);
-  const answer = body?.choices?.[0]?.message?.content;
-  if (typeof answer !== 'string') return { text: '', language: '' };
-  const said = answer.trim();
-  // The answer is asked for as JSON so the language comes with the words; a
-  // model that answers in words alone still gives the transcript, and its
-  // language stays unknown rather than being guessed.
   try {
-    const start = said.indexOf('{');
-    const end = said.lastIndexOf('}');
-    if (start >= 0 && end > start) {
-      const parsed = JSON.parse(said.slice(start, end + 1));
-      return {
-        text: String(parsed.text || '').trim(),
-        language: String(parsed.language || '').trim().toLowerCase(),
-      };
+    let response;
+    try {
+      response = await fetch(`${apiBase()}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: 'petros-auto',
+          temperature: 0.1,
+          max_tokens: 400,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'input_audio', input_audio: { data, format: formatOf(type) } },
+              ],
+            },
+          ],
+        }),
+        signal: stop.signal,
+      });
+    } catch (error) {
+      if (timedOut) throw new Error('The voice service did not answer in time.');
+      if (error && error.name === 'AbortError') throw error;
+      throw new Error('The voice service is not reachable from this page.');
     }
-  } catch {
-    /* it was words, not JSON */
+
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error?.message || body.detail || `the voice service answered ${response.status}`);
+    }
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      if (timedOut) throw new Error('The voice service did not answer in time.');
+      body = null;
+    }
+    const answer = body?.choices?.[0]?.message?.content;
+    if (typeof answer !== 'string') return { text: '', language: '' };
+    const said = answer.trim();
+    // The answer is asked for as JSON so the language comes with the words; a
+    // model that answers in words alone still gives the transcript, and its
+    // language stays unknown rather than being guessed.
+    try {
+      const start = said.indexOf('{');
+      const end = said.lastIndexOf('}');
+      if (start >= 0 && end > start) {
+        const parsed = JSON.parse(said.slice(start, end + 1));
+        return {
+          text: String(parsed.text || '').trim(),
+          language: String(parsed.language || '').trim().toLowerCase(),
+        };
+      }
+    } catch {
+      /* it was words, not JSON */
+    }
+    return { text: said, language: '' };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener?.('abort', relay);
   }
-  return { text: said, language: '' };
 }
+

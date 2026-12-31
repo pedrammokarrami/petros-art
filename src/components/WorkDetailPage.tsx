@@ -551,10 +551,19 @@ export function WorkDetailPage({
   const totalLabel = duration ? clock(duration) : work.durationLabel || '—';
   const kindLine = `${work.typeLabel} · ${work.genre || (work.kind === 'audio' ? 'audio' : 'video')}`;
   // Every source and every quality that answered, the best picture first, so
-  // each work carries all its options on its own page.
+  // each work carries all its options on its own page. One chip per source and
+  // quality: the same picture twice is no choice at all.
   const sourceChoices = queue
     .map((one, at) => ({ stream: one, index: at }))
-    .filter((one, at, all) => all.findIndex((other) => other.stream.url === one.stream.url) === at)
+    .filter(
+      (one, _at, all) =>
+        all.findIndex(
+          (other) =>
+            other.stream.url === one.stream.url ||
+            `${other.stream.kind}|${other.stream.quality || ''}` ===
+              `${one.stream.kind}|${one.stream.quality || ''}`
+        ) === _at
+    )
     .slice(0, 6);
 
   return (

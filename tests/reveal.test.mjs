@@ -206,12 +206,18 @@ test('every work resolves to a verified stream, so nothing unplayable is ever of
   assert.ok(play.includes('youtube.com/oembed'), 'a YouTube id is played without being verified');
   assert.ok(play.includes('titleScore'), 'candidates are not matched against the work title');
   assert.ok(!play.includes('listType=search'), 'the discontinued YouTube search embed is still used');
+  assert.ok(play.includes('allow_embed'), 'a video that refuses embedding can still be chosen');
   assert.ok(play.includes('findStreams(work'), 'the work page does not resolve its streams');
   assert.ok(play.includes('freshNow'), 'the home has no playable fresh row');
   const page = await read('src/components/WorkDetailPage.tsx');
   assert.ok(page.includes('findStreams(work)'), 'the work page does not resolve a stream for the work');
   assert.ok(page.includes('resolving'), 'the work page does not resolve while it opens');
   assert.ok(!page.includes('findStreams(work.title'), 'the old title-only lookup is still used');
+  assert.ok(page.includes('embedNonce') && page.includes('embedStarted'), 'the play button does not start an embedded player');
+  assert.ok(page.includes('is-over-embed'), 'the play button still sits over the embed controls');
+  assert.ok(page.includes('stream?.link'), 'a source has no link to its own page');
+  const css = await read('src/index.css');
+  assert.ok(css.includes('.gd-frame-play.is-over-embed'), 'no rule for the button over an embed');
   const search = await read('src/utils/petrosAiSearch.ts');
   assert.ok(search.includes('cachedSearch') && search.includes('petros-art.search.v1'), 'searches are not kept for an instant repeat');
   const panel = await read('src/components/AiSearchPanel.tsx');

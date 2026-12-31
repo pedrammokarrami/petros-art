@@ -21,13 +21,15 @@ export interface PlayableStream {
   label: string;
   /** The Internet Archive item the stream belongs to, when there is one. */
   identifier?: string;
+  /** The page of this stream on its own source, for a player that will not embed. */
+  link?: string;
 }
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const HINT_TIMEOUT_MS = 6000;
 const LOOKUP_TIMEOUT_MS = 8000;
-const CACHE_KEY = 'petros-art.streams.v4';
+const CACHE_KEY = 'petros-art.streams.v5';
 const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 function withTimeout(timeoutMs: number): { signal?: AbortSignal; done: () => void } {
@@ -107,8 +109,11 @@ function candidateScore(work: WorkItem, title: string, seconds: number, wantVide
   if (wantVideo && wanted > 600 && seconds > 60) {
     const fit = 1 - Math.min(1, Math.abs(seconds - wanted) / Math.max(wanted, 600));
     score += fit * 0.35;
+  } else if (wantVideo && seconds > 300) {
+    // With no length to compare against, a long upload beats a short clip.
+    score += Math.min(0.2, seconds / 9000);
   }
-  if (!wantVideo && seconds > 60) score += 0.12;
+  if (!wantVideo && seconds > 60) score += 0.15;
   return score;
 }
 
@@ -299,6 +304,7 @@ function archiveStreamsFor(
       url: `https://archive.org/embed/${encodeURIComponent(identifier)}`,
       label,
       identifier,
+      link: `https://archive.org/details/${encodeURIComponent(identifier)}`,
     },
   ];
   for (const url of directCandidates(files, identifier, wantVideo)) {
@@ -309,6 +315,7 @@ function archiveStreamsFor(
       url,
       label,
       identifier,
+      link: `https://archive.org/details/${encodeURIComponent(identifier)}`,
     });
   }
   return streams;
@@ -320,6 +327,7 @@ interface DailymotionItem {
   id?: string;
   title?: string;
   duration?: number;
+  allow_embed?: boolean;
 }
 
 async function dailymotionSearch(query: string): Promise<DailymotionItem[]> {
@@ -327,8 +335,8 @@ async function dailymotionSearch(query: string): Promise<DailymotionItem[]> {
   if (!said) return [];
   const params = new URLSearchParams({
     search: said,
-    fields: 'id,title,duration',
-    limit: '10',
+    fields: 'id,title,duration,allow_embed',
+    limit: '12',
   });
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
@@ -353,6 +361,8 @@ function pickVideo(
     const id = String(item?.id || '').trim();
     const title = String(item?.title || '').trim();
     if (!/^[A-Za-z0-9]{4,20}$/.test(id) || !title) continue;
+    // A video the uploader does not allow to be embedded would show a dead frame.
+    if (item?.allow_embed === false) continue;
     if (titleScore(work.title, title) < 0.5) continue;
     const score = candidateScore(work, title, Number(item?.duration) || 0, wantVideo);
     if (score < 0.5) continue;
@@ -463,6 +473,7 @@ async function commonsStreams(work: WorkItem): Promise<PlayableStream[]> {
           media: 'video',
           url,
           label: `Wikimedia Commons · ${title.replace(/^File:/, '')}`,
+          link: url,
         },
       ];
     }
@@ -497,6 +508,7 @@ async function youtubeStream(id: string, work: WorkItem): Promise<PlayableStream
         media: 'embed',
         url: `https://www.youtube.com/embed/${id}?playsinline=1&rel=0`,
         label: `YouTube · ${title || work.title}`,
+        link: `https://www.youtube.com/watch?v=${id}`,
       },
     ];
   } catch {
@@ -749,8 +761,9 @@ async function resolveStreams(work: WorkItem): Promise<PlayableStream[]> {
           {
             kind: 'dailymotion',
             media: 'embed',
-            url: `https://www.dailymotion.com/embed/video/${id}?autoplay=1`,
+            url: `https://www.dailymotion.com/embed/video/${id}`,
             label: `Dailymotion · ${String(picked?.item?.title || work.title)}`,
+            link: `https://www.dailymotion.com/video/${id}`,
           },
         ],
       };
@@ -761,12 +774,12 @@ async function resolveStreams(work: WorkItem): Promise<PlayableStream[]> {
   ]);
 
   const ordered: PlayableStream[] = [];
+  const archiveStreams = archive?.streams || [];
+  const archiveSure = archive ? archive.score : 0;
+  const videoSure = video.score;
   if (wantVideo) {
-    const archiveStreams = archive?.streams || [];
     // The source whose match is surest plays first; the others follow as a
     // fallback and as a choice of source on the page.
-    const archiveSure = archive ? archive.score : 0;
-    const videoSure = video.score;
     if (videoSure > archiveSure) {
       ordered.push(...video.streams, ...archiveStreams.slice(0, 3));
     } else {
@@ -774,12 +787,14 @@ async function resolveStreams(work: WorkItem): Promise<PlayableStream[]> {
     }
     ordered.push(...commons, ...youtube);
   } else {
-    ordered.push(
-      ...(musicRoom ? deezer : []),
-      ...((archive?.streams || []).slice(0, 3)),
-      ...video.streams,
-      ...youtube
-    );
+    // Music and podcasts play their whole length first; the 30-second Deezer
+    // preview comes after the full recordings, and YouTube last.
+    if (videoSure > archiveSure) {
+      ordered.push(...video.streams, ...archiveStreams.slice(0, 3));
+    } else {
+      ordered.push(...archiveStreams.slice(0, 3), ...video.streams);
+    }
+    ordered.push(...deezer, ...youtube);
   }
 
   // The surest match of this visit plays first; a source kept from an earlier

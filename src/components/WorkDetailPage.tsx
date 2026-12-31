@@ -138,6 +138,9 @@ export function WorkDetailPage({
   const wantPlayRef = useRef(false);
   const [resolving, setResolving] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [embedNonce, setEmbedNonce] = useState(0);
+  const [embedStarted, setEmbedStarted] = useState(false);
+  const embedRef = useRef<HTMLIFrameElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -248,8 +251,12 @@ export function WorkDetailPage({
     if (!stream) return;
     publishMetadata(work.title, work.typeLabel);
     if (stream.media === 'embed') {
-      setNotice(`Playing from ${stream.label}`);
-      setPlaying(true);
+      // An embed stays silent until the visitor taps Play: the tap remounts
+      // the frame with autoplay inside the gesture, which a phone browser allows.
+      setEmbedStarted(false);
+      setEmbedNonce(0);
+      setPlaying(false);
+      setNotice(`Tap Play to start · ${stream.label}`);
       return;
     }
     const element = mediaRef.current;
@@ -293,6 +300,34 @@ export function WorkDetailPage({
       } else {
         element.pause();
         setPlaying(false);
+      }
+      return;
+    }
+    if (stream && stream.media === 'embed') {
+      if (!embedStarted) {
+        setEmbedStarted(true);
+        setPlaying(true);
+        setEmbedNonce((value) => value + 1);
+        setNotice(`Playing from ${stream.label}`);
+        return;
+      }
+      // Pause and resume the frame itself; the embed's own controls stay there too.
+      const frame = embedRef.current;
+      const send = (payload: Record<string, unknown>) => {
+        try {
+          frame?.contentWindow?.postMessage(JSON.stringify(payload), '*');
+        } catch {
+          /* the frame takes its own controls */
+        }
+      };
+      if (playing) {
+        send({ event: 'command', func: 'pauseVideo', args: [] });
+        send({ event: 'command', command: 'pause', argument: [] });
+        setPlaying(false);
+      } else {
+        send({ event: 'command', func: 'playVideo', args: [] });
+        send({ event: 'command', command: 'play', argument: [] });
+        setPlaying(true);
       }
       return;
     }
@@ -604,8 +639,15 @@ export function WorkDetailPage({
 
             {stream && stream.media === 'embed' ? (
               <iframe
-                key={stream.url}
-                src={stream.url}
+                key={`${stream.url}|${embedNonce}`}
+                ref={embedRef}
+                src={
+                  embedNonce > 0
+                    ? `${stream.url}${stream.url.includes('?') ? '&' : '?'}autoplay=1${
+                        stream.kind === 'youtube' ? '&enablejsapi=1' : ''
+                      }`
+                    : stream.url
+                }
                 title={`Player: ${work.title}`}
                 allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 allowFullScreen
@@ -639,7 +681,7 @@ export function WorkDetailPage({
 
             <button
               type="button"
-              className="gd-frame-play"
+              className={`gd-frame-play ${stream && stream.media === 'embed' ? 'is-over-embed' : ''}`}
               onClick={() => {
                 haptic(8);
                 void togglePlay();
@@ -655,17 +697,19 @@ export function WorkDetailPage({
               )}
             </button>
 
-            <button
-              type="button"
-              className="gd-frame-vol"
-              onClick={toggleMute}
-              aria-label={muted ? 'Unmute' : 'Mute'}
-            >
-              {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-              <i />
-              <i />
-              <i />
-            </button>
+            {!(stream && stream.media === 'embed') ? (
+              <button
+                type="button"
+                className="gd-frame-vol"
+                onClick={toggleMute}
+                aria-label={muted ? 'Unmute' : 'Mute'}
+              >
+                {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                <i />
+                <i />
+                <i />
+              </button>
+            ) : null}
           </div>
 
           {/* The player bar */}
@@ -1002,11 +1046,11 @@ export function WorkDetailPage({
 
             <a
               className="gd-source"
-              href={work.sourceUrl}
+              href={stream?.link || work.sourceUrl}
               target="_blank"
               rel="noreferrer noopener"
             >
-              Open on {work.sourceName}
+              Open on {stream ? SOURCE_NAMES[stream.kind] || work.sourceName : work.sourceName}
             </a>
 
             {/* What this kind of work lets you do next */}

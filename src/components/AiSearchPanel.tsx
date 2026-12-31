@@ -34,6 +34,7 @@ export function AiSearchPanel({
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [unverified, setUnverified] = useState(false);
   const [video, setVideo] = useState<WorkItem[]>([]);
   const [audio, setAudio] = useState<WorkItem[]>([]);
   // The query the panel opened with is already asked, so the live typing
@@ -62,7 +63,9 @@ export function AiSearchPanel({
       setVideo([]);
       setAudio([]);
       setOffline(false);
+      setUnverified(false);
       setLoading(false);
+      setChecking(false);
       return;
     }
     // A search made in the last twelve hours shows its AI picks at once; the
@@ -88,6 +91,7 @@ export function AiSearchPanel({
       setVideo(dedupe(quick.video));
       setAudio(dedupe(quick.audio));
       setOffline(true);
+      setUnverified(false);
       setLoading(false);
       setChecking(false);
       return;
@@ -97,6 +101,7 @@ export function AiSearchPanel({
     setLoading(false);
     setChecking(true);
     setOffline(false);
+    setUnverified(false);
     setVideo([]);
     setAudio([]);
     const order = new Map(candidates.map((one, at) => [one.id, at]));
@@ -130,6 +135,7 @@ export function AiSearchPanel({
       setVideo(dedupe(quick.video));
       setAudio(dedupe(quick.audio));
       setOffline(true);
+      setUnverified(true);
     }
   };
 
@@ -329,7 +335,9 @@ export function AiSearchPanel({
 
         {!loading && offline && total > 0 ? (
           <div className="ar-note">
-            These are direct search links on the free sources; no playable pick was verified this time.
+            {unverified
+              ? 'No pick could be matched to its own video or track on a free source this time; these are the direct search links.'
+              : 'These are direct search links on the free sources; the AI did not answer this time.'}
           </div>
         ) : null}
 

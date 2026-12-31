@@ -264,6 +264,8 @@ test('the best picture is preferred and every quality stays on the work page', a
   const page = await read('src/components/WorkDetailPage.tsx');
   assert.ok(page.includes('choice.stream.quality'), 'the work page does not name the quality of each option');
   assert.ok(page.includes("aria-label=\"Playback source\""), 'the work page has no list of options');
+  assert.ok(play.includes("one.media !== 'embed'"), 'an embedded player is put before a stream the page itself plays');
+  assert.ok(page.includes("stream.media === 'embed' && !embedStarted"), 'tapping the frame does not start the embedded player');
 });
 
 test('no dead page or unused component is left in the build', async () => {

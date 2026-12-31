@@ -308,7 +308,9 @@ export function WorkDetailPage({
         setEmbedStarted(true);
         setPlaying(true);
         setEmbedNonce((value) => value + 1);
-        setNotice(`Playing from ${stream.label}`);
+        // A phone browser may keep a cross-origin player waiting for a tap of
+        // its own, so the line says where that play button is.
+        setNotice(`Playing from ${stream.label} — if the picture stays still, tap ▶ inside the player`);
         return;
       }
       // Pause and resume the frame itself; the embed's own controls stay there too.
@@ -618,6 +620,14 @@ export function WorkDetailPage({
             style={{
               background: `radial-gradient(circle at 26% 18%, rgba(${atmosphere.from} / 0.5), rgba(${atmosphere.to} / 0.14) 42%, rgba(5, 8, 13, 0.98) 100%)`,
             }}
+            onClick={
+              stream && stream.media === 'embed' && !embedStarted
+                ? () => {
+                    haptic(8);
+                    void togglePlay();
+                  }
+                : undefined
+            }
           >
             {stream && stream.media === 'video' ? (
               <video

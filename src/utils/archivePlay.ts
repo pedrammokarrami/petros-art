@@ -33,7 +33,7 @@ const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const HINT_TIMEOUT_MS = 6000;
 const LOOKUP_TIMEOUT_MS = 8000;
-const CACHE_KEY = 'petros-art.streams.v7';
+const CACHE_KEY = 'petros-art.streams.v8';
 const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 function withTimeout(timeoutMs: number): { signal?: AbortSignal; done: () => void } {
@@ -963,11 +963,21 @@ async function resolveStreams(work: WorkItem, fast = false): Promise<PlayableStr
     .sort((a, b) => b.rank - a.rank)
     .flatMap((group) => group.streams);
 
+  // A native <video> or <audio> answers a tap at once; an embedded player can
+  // only be started from inside its own frame on a phone. So the native
+  // streams come first, best picture first, and the embeds follow.
+  const native = ordered.filter((one) => one.media !== 'embed');
+  const embeds = ordered.filter((one) => one.media === 'embed');
+  const ranked = [
+    ...native.sort((a, b) => (b.height || 0) - (a.height || 0)),
+    ...embeds.sort((a, b) => (b.height || 0) - (a.height || 0)),
+  ];
+
   // The surest match of this visit plays first; a source kept from an earlier
   // visit follows as a fallback, so going back to a work is still quick.
   const merged: PlayableStream[] = [];
   const seen = new Set<string>();
-  for (const one of [...ordered, ...cached]) {
+  for (const one of [...ranked, ...cached]) {
     if (!one || !one.url || seen.has(one.url)) continue;
     seen.add(one.url);
     merged.push(one);

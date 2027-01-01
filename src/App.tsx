@@ -378,12 +378,8 @@ export default function App() {
             }
           />
 
-          {/* 4. MIDDLE STRIP: Arena / Live Stream */}
-          <ArenaStreamBar
-            isLiveActive={true}
-            tick={tick}
-            onOpenArena={() => setSheetMode('arena')}
-          />
+          {/* 4. MIDDLE STRIP: Sound Universe — the holographic door to NAVA-NEGAR */}
+          <ArenaStreamBar isLiveActive={true} tick={tick} />
 
           {/* 5. ASYMMETRIC TWO-COLUMN GRID: Left Movies & Anime | Right AI Clusters + Sculpted Audio */}
           <AsymmetricMiddleGrid

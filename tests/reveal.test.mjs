@@ -409,6 +409,21 @@ test('the AI world is PETROS -ART only: no gaming marks, no Aigameria copy', asy
   assert.ok(main.includes("'Advisor'"), 'the advisor mode label is missing');
 });
 
+test('the Arena strip is the holographic Sound Universe door to NAVA-NEGAR', async () => {
+  const cards = await read('src/components/PetrosSculptedCards.tsx');
+  assert.ok(cards.includes('href="./sound/?autostart=1"'), 'the strip does not open the Sound Universe');
+  assert.ok(cards.includes('data-card="arena"'), 'the reveal beat for the strip is gone');
+  assert.ok(cards.includes('Sound Universe'), 'the strip is not named Sound Universe');
+  assert.ok(cards.includes('NAVA-NEGAR'), 'the strip does not name the music world it opens');
+  assert.ok(cards.includes('sound-universe'), 'the strip carries no holographic styling');
+  const css = await read('src/index.css');
+  for (const rule of ['.sound-universe', '.sound-universe-sheen', '.sound-universe-core', '@keyframes soundUniverseSpin']) {
+    assert.ok(css.includes(rule), `the holographic styling is missing ${rule}`);
+  }
+  const app = await read('src/App.tsx');
+  assert.ok(!app.includes('onOpenArena'), 'the old Arena sheet is still wired to the strip');
+});
+
 test('the canvas paints its own PETROS -ART backdrop and icon', async () => {
   assert.ok(appSource.includes('./src/assets/images/petros-art-backdrop.svg'), 'the PETROS -ART backdrop is not used');
   assert.ok(!appSource.includes('corridor-bg.jpg'), 'the old Aigameria corridor backdrop is still referenced');

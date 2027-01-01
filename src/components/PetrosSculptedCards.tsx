@@ -200,52 +200,58 @@ export function HeroMediaCard({
 export function ArenaStreamBar({
   isLiveActive,
   tick,
-  onOpenArena,
 }: {
   isLiveActive: boolean;
   tick: number;
-  onOpenArena: () => void;
 }) {
   return (
-    <section
-      aria-label="Arena live stream"
+    <a
+      href="./sound/?autostart=1"
+      aria-label="Enter the Sound Universe — NAVA-NEGAR music, live rooms and chat"
       data-card="arena"
-      className="smoked-panel rounded-[5cqw] px-[3.2cqw] py-[2.4cqw] flex items-center justify-between gap-[2cqw]"
+      className="sound-universe rounded-[5cqw] px-[3.2cqw] py-[2.6cqw] flex items-center justify-between gap-[2cqw] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#67e8f9]"
     >
-      <div className="flex items-center gap-[2.6cqw] min-w-0">
-        <div style={{ width: '7.8cqw', height: '7.8cqw' }} className="shrink-0">
-          <PlanetOrbitIcon size={34} />
-        </div>
-        <div className="min-w-0">
-          <h2
-            className="font-semibold text-white leading-tight whitespace-nowrap"
-            style={{ fontSize: '3.4cqw' }}
-          >
-            Arena / Live Stream
-          </h2>
-          <p
-            className="text-[#929ba8] whitespace-nowrap mt-[0.4cqw]"
-            style={{ fontSize: '2.55cqw' }}
-          >
-            Live / Live Stream • Distinct Controls
-          </p>
-        </div>
-      </div>
+      <span className="sound-universe-sheen" aria-hidden="true" />
+      <span className="sound-universe-ring" aria-hidden="true" />
 
-      <div className="shrink-0" style={{ width: '17cqw' }}>
+      <span className="flex items-center gap-[2.6cqw] min-w-0 relative">
+        <span
+          className="sound-universe-core shrink-0"
+          aria-hidden="true"
+          style={{ width: '8.4cqw', height: '8.4cqw' }}
+        >
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className="min-w-0 block">
+          <span
+            className="sound-universe-title block font-semibold leading-tight whitespace-nowrap"
+            style={{ fontSize: '3.5cqw' }}
+          >
+            Sound Universe
+          </span>
+          <span
+            className="block text-[#9fe9f5] whitespace-nowrap mt-[0.5cqw] tracking-[0.05em]"
+            style={{ fontSize: '2.4cqw' }}
+          >
+            NAVA-NEGAR · music, live rooms &amp; chat
+          </span>
+        </span>
+      </span>
+
+      <span className="relative shrink-0 block" style={{ width: '15cqw' }}>
         <AudioWaveform variant="arena" isPlaying={isLiveActive} tick={tick} />
-      </div>
+      </span>
 
-      <button
-        type="button"
-        onClick={onOpenArena}
-        aria-label="Open Arena live stream controls"
-        className="rounded-full smoked-circle flex items-center justify-center text-white shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72c4d4]"
+      <span
+        className="sound-universe-go shrink-0"
+        aria-hidden="true"
         style={{ width: '8.8cqw', height: '8.8cqw' }}
       >
         <ArrowRight style={{ width: '3.8cqw', height: '3.8cqw' }} />
-      </button>
-    </section>
+      </span>
+    </a>
   );
 }
 

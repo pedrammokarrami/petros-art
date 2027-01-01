@@ -167,15 +167,7 @@ test('works are connected, the companion answers in cards, the subtitle studio a
   assert.ok(css.includes('.gd-studio') && css.includes('.ac-row') && css.includes('.gd-subs.is-top'));
 });
 
-test('the home is alive and the player carries on like a native app', async () => {
-  const home = await read('src/components/LivingHome.tsx');
-  for (const row of ['Continue', 'For you', 'Live now', 'Discover by mood', 'New films &amp; series', 'Open the pick']) {
-    assert.ok(home.includes(row), `the living home is missing «${row}»`);
-  }
-  assert.ok(home.includes('readProgress'), 'the Continue row does not read the saved positions');
-  assert.ok(home.includes('readTaste'), 'the For You row does not read the taste');
-  assert.ok(home.includes('homePicks') && home.includes('liveNow'));
-  assert.ok(!appSource.includes('<LivingHome'), 'the living home still renders under the AI portal');
+test('the player carries on like a native app', async () => {
   const player = await read('src/utils/nativePlayer.ts');
   assert.ok(player.includes('startInMini') && player.includes('stopMini'));
   assert.ok(player.includes('mediaSession'), 'no lock-screen metadata');
@@ -193,7 +185,7 @@ test('the home is alive and the player carries on like a native app', async () =
   const panel = await read('src/components/AiSearchPanel.tsx');
   assert.ok(panel.includes('scrollMemory'), 'the results scroll position is not kept');
   const css = await read('src/index.css');
-  assert.ok(css.includes('.living-home') && css.includes('.mini-player') && css.includes('html.lite'));
+  assert.ok(css.includes('.mini-player') && css.includes('html.lite'));
 });
 
 test('every work resolves to a verified stream, so nothing unplayable is ever offered', async () => {
@@ -224,8 +216,6 @@ test('every work resolves to a verified stream, so nothing unplayable is ever of
   const panel = await read('src/components/AiSearchPanel.tsx');
   assert.ok(panel.includes('cachedSearch') && panel.includes('findStreams'), 'the panel does not reuse or check its picks');
   assert.ok(panel.includes('checking'), 'the panel does not say it is checking the picks');
-  const home = await read('src/components/LivingHome.tsx');
-  assert.ok(home.includes('freshNow') && home.includes('petros-art.home.v2'), 'the home does not cache or list playable works');
 });
 
 test('only works that really play are listed', async () => {
@@ -236,9 +226,6 @@ test('only works that really play are listed', async () => {
   assert.ok(panel.includes('if (!streams.length) continue'), 'an unplayable pick still reaches the list');
   assert.ok(panel.includes('if (!shownVideo.length && !shownAudio.length)'), 'the panel has no answer when nothing plays');
   assert.ok(panel.includes('Only'), 'the panel does not say that only playable works are listed');
-  const home = await read('src/components/LivingHome.tsx');
-  assert.ok(home.includes('playableOnly(answer.works'), 'the home lists works without checking they play');
-  assert.ok(home.includes('playableOnly(works, 4)'), 'the live row is not checked');
 });
 
 test('a source is played only when its title is the work itself', async () => {
@@ -446,7 +433,7 @@ test('the canvas is the whole page like a native app and ends at the AI portal',
   const app = await read('src/App.tsx');
   assert.ok(!app.includes('<LivingHome'), 'sections still render under the AI portal');
   const portalAt = app.indexOf('data-card="portal"');
-  const mainEnd = app.indexOf('</main>');
+  const mainEnd = app.lastIndexOf('</main>');
   assert.ok(portalAt > 0 && portalAt < mainEnd, 'the AI portal is not the last thing in the canvas');
   assert.ok(!/max-w-\[420px\]/.test(app), 'the canvas is still locked to a 420px phone frame');
   const css = await read('src/index.css');

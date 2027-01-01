@@ -869,6 +869,13 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.gd-chip-sync {
+  color: #1b1206;
+  background: linear-gradient(180deg, #f8dcb0, #e0a861 62%, #b87b3b);
+  border-color: rgba(245, 208, 156, 0.7);
+  font-weight: 700;
+}
+
 .gd-studio-row {
   display: flex;
   align-items: center;

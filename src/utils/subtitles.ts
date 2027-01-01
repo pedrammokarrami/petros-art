@@ -1,15 +1,21 @@
 // Subtitles for the player, in every language.
 //
-// A work's captions come from the Internet Archive item the player already
-// found (.srt or .vtt files are listed in the item's metadata). Each cue is
-// translated by the Petros AI API (https://aipetros.xyz/v1, model petros-auto)
-// into the language the reader picks, and everything — the source cues and the
-// translation — is kept on the device, so the same work in the same language
+// A work's captions come from wherever it really has them: the Internet Archive
+// item the player already found (.srt, .vtt or .lrc files are listed in the
+// item's metadata), another Archive caption file with the same title, the
+// YouTube caption track when the player is a YouTube one, or — for a song — its
+// own synced lyrics. Each cue is translated by the Petros AI API
+// (https://aipetros.xyz/v1, model petros-auto) into the language the reader
+// picks, and everything — the source cues, the translation and the sync offset
+// of the work — is kept on the device, so the same work in the same language
 // opens with subtitles at once and works without a network.
+
+import { isExactWork } from './archivePlay';
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const MEMORY_KEY = 'petros-art.subtitles.v1';
+const SYNC_KEY = 'petros-art.subtitleSync.v1';
 const BATCH_SIZE = 24;
 const MAX_CUES = 800;
 const REQUEST_TIMEOUT_MS = 45000;
@@ -68,6 +74,60 @@ export function parseCaptions(raw: string): Cue[] {
   }
 
   return cues;
+}
+
+/** Reads an LRC lyric file ([mm:ss.xx] line) into timed cues, one line after another. */
+export function parseLrc(raw: string): Cue[] {
+  const source = String(raw || '').replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '');
+  const stamped: { at: number; text: string }[] = [];
+  const STAMP = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/;
+
+  for (const row of source.split('\n')) {
+    // [ar:Artist] and [offset:120] carry no words of their own.
+    const text = row
+      .replace(/\[[a-z]{1,6}:[^\]]*\]/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) continue;
+    const stamps = row.match(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g) || [];
+    for (const stamp of stamps) {
+      const parts = STAMP.exec(stamp);
+      if (!parts) continue;
+      const minutes = Number(parts[1]);
+      const seconds = Number(parts[2]);
+      const fraction = parts[3] ? Number(`0.${parts[3].padEnd(3, '0').slice(0, 3)}`) : 0;
+      stamped.push({ at: minutes * 60 + seconds + fraction, text });
+    }
+  }
+
+  stamped.sort((a, b) => a.at - b.at);
+  const cues: Cue[] = [];
+  for (let i = 0; i < stamped.length && cues.length < MAX_CUES; i += 1) {
+    const now = stamped[i];
+    const next = stamped[i + 1];
+    const previous = cues[cues.length - 1];
+    if (previous && previous.text === now.text) continue;
+    const end = next ? Math.max(now.at + 0.9, next.at) : now.at + 4;
+    if (end > now.at) cues.push({ start: now.at, end, text: now.text });
+  }
+
+  return cues;
+}
+
+/** Plain lyrics without timestamps, spread evenly across the track so they still follow the sound. */
+function spreadLines(raw: string, durationSec: number): Cue[] {
+  const lines = String(raw || '')
+    .split('\n')
+    .map((line) => line.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 160);
+  if (lines.length < 2 || !(durationSec > 8)) return [];
+  const each = (durationSec - 2) / lines.length;
+  return lines.map((line, i) => ({
+    start: Number((i * each).toFixed(2)),
+    end: Number(((i + 1) * each).toFixed(2)),
+    text: line,
+  }));
 }
 
 function readMemory(): Memory {
@@ -254,7 +314,7 @@ export async function fetchArchiveCaptions(identifier: string): Promise<Cue[]> {
 
   const captions = files
     .map((file) => String(file?.name || ''))
-    .filter((name) => /\.(srt|vtt)$/i.test(name));
+    .filter((name) => /\.(srt|vtt|lrc)$/i.test(name));
   if (!captions.length) return [];
   const preferred =
     captions.find((name) => /(^|[._-])(en|eng|english)([._-]|$)/i.test(name)) || captions[0];
@@ -264,9 +324,210 @@ export async function fetchArchiveCaptions(identifier: string): Promise<Cue[]> {
       `https://archive.org/download/${encodeURIComponent(id)}/${encodeURIComponent(preferred)}`
     );
     if (!response.ok) return [];
-    return parseCaptions(await response.text());
+    const text = await response.text();
+    return /\.lrc$/i.test(preferred) ? parseLrc(text) : parseCaptions(text);
   } catch {
     return [];
+  }
+}
+
+// The song's own synced lyrics from LRCLIB (open, needs no key, answers the
+// browser directly). The title has to be this very song — the artist's name may
+// sit beside it, as it does on the sources the player already trusts.
+async function lyricsByTitle(
+  title: string,
+  artist: string,
+  durationSec: number
+): Promise<Cue[]> {
+  const said = String(title || '').trim();
+  if (!said) return [];
+  const parts = said.split(/\s+[—–-]\s+/);
+  const track = (parts[0] || said).trim();
+  const artistName = [artist, parts.slice(1).join(' ')].filter(Boolean).join(' ').trim();
+  if (!track) return [];
+
+  const params = new URLSearchParams();
+  if (artistName) {
+    params.set('track_name', track);
+    params.set('artist_name', artistName.slice(0, 60));
+  } else {
+    params.set('q', track);
+  }
+
+  try {
+    const response = await fetch(`https://lrclib.net/api/search?${params.toString()}`);
+    if (!response.ok) return [];
+    const found = await response.json();
+    if (!Array.isArray(found)) return [];
+
+    const matches = (found as Array<Record<string, unknown>>).filter((hit) => {
+      const name = `${String(hit?.trackName || '')} ${String(hit?.artistName || '')}`.trim();
+      return Boolean(name) && isExactWork(track, name, 2);
+    });
+    // A hit of about the same length is the recording this player is playing.
+    if (durationSec > 0) {
+      matches.sort((a, b) => {
+        const da = Math.abs(Number(a?.duration || 0) - durationSec);
+        const db = Math.abs(Number(b?.duration || 0) - durationSec);
+        return da - db;
+      });
+    }
+
+    for (const hit of matches.slice(0, 4)) {
+      const synced = String(hit?.syncedLyrics || '');
+      if (synced) {
+        const cues = parseLrc(synced);
+        if (cues.length) return cues;
+      }
+    }
+    for (const hit of matches.slice(0, 4)) {
+      const plain = String(hit?.plainLyrics || '');
+      const length = Number(hit?.duration || 0) || durationSec;
+      if (plain) {
+        const cues = spreadLines(plain, length);
+        if (cues.length) return cues;
+      }
+    }
+  } catch {
+    /* the lyrics source did not answer this time */
+  }
+  return [];
+}
+
+// A YouTube player's own caption track, so a film played there can still be
+// read in another language. The list is asked first, then the best track.
+async function fetchYoutubeCaptions(videoId: string): Promise<Cue[]> {
+  const id = String(videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return [];
+  try {
+    const listResponse = await fetch(`https://www.youtube.com/api/timedtext?type=list&v=${id}`);
+    if (!listResponse.ok) return [];
+    const listXml = await listResponse.text();
+    const rows = listXml.match(/<track\b[^>]*>/g) || [];
+    if (!rows.length) return [];
+    const tracks = rows.map((row) => ({
+      lang: (/lang_code="([^"]+)"/.exec(row) || [])[1] || 'en',
+      kind: (/kind="([^"]+)"/.exec(row) || [])[1] || '',
+    }));
+    const preferred =
+      tracks.find((track) => /^en/i.test(track.lang) && !track.kind) ||
+      tracks.find((track) => !track.kind) ||
+      tracks[0];
+
+    const params = new URLSearchParams({ v: id, lang: preferred.lang, fmt: 'json3' });
+    if (preferred.kind) params.set('kind', preferred.kind);
+    const response = await fetch(`https://www.youtube.com/api/timedtext?${params.toString()}`);
+    if (!response.ok) return [];
+    const body = await response.json();
+    const events = Array.isArray(body?.events) ? body.events : [];
+    const cues: Cue[] = [];
+    for (const event of events) {
+      const segs = Array.isArray(event?.segs) ? event.segs : [];
+      const text = segs
+        .map((seg: { utf8?: string }) => String(seg?.utf8 || ''))
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!text) continue;
+      const start = Number(event?.tStartMs || 0) / 1000;
+      const span = Number(event?.dDurationMs || 0) / 1000;
+      if (!(span > 0)) continue;
+      cues.push({ start, end: start + Math.max(0.8, span), text });
+      if (cues.length >= MAX_CUES) break;
+    }
+    return cues;
+  } catch {
+    /* the caption track is not readable from here */
+  }
+  return [];
+}
+
+// Where a work's subtitles came from, so the page can say it plainly.
+export type CaptionOrigin = 'memory' | 'captions' | 'lyrics' | 'youtube' | 'none';
+
+export interface SubtitleSubject {
+  /** The performer, when the work is a song. */
+  artist?: string;
+  /** How long the work runs, in seconds, when that is known. */
+  durationSec?: number;
+  /** The YouTube video id when the player is a YouTube embed. */
+  youtubeId?: string;
+  /** True for audio works: the song's lyrics are asked for before Archive captions. */
+  preferLyrics?: boolean;
+}
+
+/** The captions or lyrics of a work, kept on the device once found. */
+export async function sourceCuesFor(
+  workId: string,
+  identifier: string,
+  title: string,
+  subject: SubtitleSubject = {}
+): Promise<{ cues: Cue[]; origin: CaptionOrigin }> {
+  const cached = loadCues(workId, 'source');
+  if (cached) return { cues: cached, origin: 'captions' };
+
+  const keep = (cues: Cue[], origin: CaptionOrigin) => {
+    saveCues(workId, 'source', cues);
+    return { cues, origin };
+  };
+
+  const fromLyrics = async () =>
+    title ? lyricsByTitle(title, subject.artist || '', subject.durationSec || 0) : [];
+  const fromArchive = async () => {
+    if (identifier) {
+      const inItem = await fetchArchiveCaptions(identifier);
+      if (inItem.length) return inItem;
+    }
+    return title ? captionsByTitle(title) : [];
+  };
+
+  if (subject.preferLyrics) {
+    const lyrics = await fromLyrics();
+    if (lyrics.length) return keep(lyrics, 'lyrics');
+  }
+
+  if (subject.youtubeId) {
+    const youtube = await fetchYoutubeCaptions(subject.youtubeId);
+    if (youtube.length) return keep(youtube, 'youtube');
+  }
+
+  const archive = await fromArchive();
+  if (archive.length) return keep(archive, 'captions');
+
+  if (!subject.preferLyrics) {
+    const lyrics = await fromLyrics();
+    if (lyrics.length) return keep(lyrics, 'lyrics');
+  }
+
+  return { cues: [], origin: 'none' };
+}
+
+// A subtitle offset is per work: the same film can need a nudge on one source
+// and none on another. Kept on the device beside the cues.
+function readSync(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(SYNC_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function loadSyncOffset(workId: string): number {
+  const value = Number(readSync()[workId]);
+  return Number.isFinite(value) ? Math.round(value * 10) / 10 : 0;
+}
+
+export function saveSyncOffset(workId: string, sec: number): void {
+  try {
+    const all = readSync();
+    if (!sec) delete all[workId];
+    else all[workId] = Math.round(sec * 10) / 10;
+    localStorage.setItem(SYNC_KEY, JSON.stringify(all));
+  } catch {
+    /* a private page keeps the offset for this visit only */
   }
 }
 
@@ -372,28 +633,26 @@ export async function translateCues(
 
 /**
  * The cues of a work in a language, from the device memory when they are there
- * already, otherwise from the Archive captions translated by the Petros AI.
+ * already, otherwise from the work's own captions or lyrics, translated by the
+ * Petros AI and kept on the device.
  */
 export async function subtitlesFor(
   workId: string,
   identifier: string,
   language: { code: string; name: string },
   onProgress?: (done: number, total: number) => void,
-  title: string = ''
-): Promise<{ cues: Cue[]; fromMemory: boolean }> {
+  title: string = '',
+  subject: SubtitleSubject = {}
+): Promise<{ cues: Cue[]; fromMemory: boolean; origin: CaptionOrigin }> {
   const remembered = loadCues(workId, language.code);
-  if (remembered) return { cues: remembered, fromMemory: true };
+  if (remembered) return { cues: remembered, fromMemory: true, origin: 'memory' };
 
-  let source = loadCues(workId, 'source');
-  if (!source) {
-    source = await fetchArchiveCaptions(identifier);
-    if (!source.length && title) source = await captionsByTitle(title);
-    if (source.length) saveCues(workId, 'source', source);
-  }
-  if (!source.length) return { cues: [], fromMemory: false };
+  const found = await sourceCuesFor(workId, identifier, title, subject);
+  const source = found.cues;
+  if (!source.length) return { cues: [], fromMemory: false, origin: 'none' };
 
-  if (language.code === 'source') return { cues: source, fromMemory: true };
+  if (language.code === 'source') return { cues: source, fromMemory: true, origin: found.origin };
   const translated = await translateCues(source, language, onProgress);
   saveCues(workId, language.code, translated);
-  return { cues: translated, fromMemory: false };
+  return { cues: translated, fromMemory: false, origin: found.origin };
 }

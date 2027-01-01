@@ -21,10 +21,13 @@ import {
   DEFAULT_SUBTITLE_STYLE,
   SubtitleStyle,
   explainLine,
+  loadCues,
+  loadSyncOffset,
   parseCaptions,
   readSubtitleStyle,
   saveCues,
   saveSubtitleStyle,
+  saveSyncOffset,
   subtitlesFor,
 } from '../utils/subtitles';
 import { atmosphereFor, factOrderFor, layoutFor, layoutTitle, WorkLayout } from '../utils/workAtmosphere';
@@ -54,6 +57,50 @@ function clock(totalSeconds: number): string {
   const minutes = Math.floor(safe / 60);
   const seconds = safe % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+/** "03:36", "1:02:03" or "216 sec" as a number of seconds; 0 when unknown. */
+function secondsOf(label: string): number {
+  const said = String(label || '');
+  const parts = /(\d+):(\d{2})(?::(\d{2}))?/.exec(said);
+  if (parts) {
+    const a = Number(parts[1]);
+    const b = Number(parts[2]);
+    const c = parts[3] ? Number(parts[3]) : null;
+    return c === null ? a * 60 + b : a * 3600 + b * 60 + c;
+  }
+  const mins = /(\d+)\s*min/i.exec(said);
+  return mins ? Number(mins[1]) * 60 : 0;
+}
+
+/** The performer of a song, from its facts or a "Track — Artist" title. */
+function artistOf(work: WorkItem): string {
+  const fact = work.facts.find((one) => /^(artist|singer|band|performer|composer|author|by)$/i.test(one.label));
+  if (fact?.value) return fact.value;
+  const parts = String(work.title || '').split(/\s+[—–-]\s+/);
+  return parts.length > 1 ? parts.slice(1).join(' ') : '';
+}
+
+function youtubeIdOf(stream: PlayableStream | null): string {
+  if (!stream || stream.kind !== 'youtube') return '';
+  const match = /\/embed\/([A-Za-z0-9_-]{11})/.exec(stream.url);
+  return match ? match[1] : '';
+}
+
+/**
+ * The address an embedded player is given. A YouTube frame always speaks the
+ * widget protocol (and is told the origin it runs on), so its clock comes back
+ * to the page and the subtitles stay in time with the picture.
+ */
+function embedSrcFor(stream: PlayableStream, started: boolean): string {
+  if (!started && stream.kind !== 'youtube') return stream.url;
+  const join = (url: string, params: string) => `${url}${url.includes('?') ? '&' : '?'}${params}`;
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin && /^https?:/.test(window.location.origin)
+      ? `&origin=${encodeURIComponent(window.location.origin)}`
+      : '';
+  const youtube = stream.kind === 'youtube' ? `&enablejsapi=1${origin}` : '';
+  return join(stream.url, `${started ? 'autoplay=1' : 'autoplay=0'}${youtube}`);
 }
 
 function Waveform({ hue, playing }: { hue: number; playing: boolean }) {
@@ -186,6 +233,14 @@ export function WorkDetailPage({
     setSubOn(false);
     setSubOpen(false);
     setSubStatus('');
+    // The work keeps its own subtitle sync offset, and the language last read
+    // on this device opens straight away when it is already translated.
+    setSubStyle((value) => ({ ...value, delaySec: loadSyncOffset(work.id) }));
+    const ready = loadCues(work.id, subLang);
+    if (ready) {
+      setSubCues(ready);
+      setSubOn(true);
+    }
     setResolving(true);
     setNotice('Finding a playable stream…');
     void findStreams(work)
@@ -285,6 +340,48 @@ export function WorkDetailPage({
     }, 15000);
     return () => window.clearTimeout(watchdog);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream]);
+
+  // A YouTube embed answers the widget protocol: its clock is read back, so the
+  // subtitles and the player bar follow the picture even inside the frame.
+  useEffect(() => {
+    if (!stream || stream.media !== 'embed' || stream.kind !== 'youtube') return;
+    const onMessage = (event: MessageEvent) => {
+      let data: unknown = event.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch {
+          return;
+        }
+      }
+      if (!data || typeof data !== 'object') return;
+      const packet = data as { event?: string; info?: { currentTime?: number; duration?: number; playerState?: number } };
+      if (packet.event !== 'infoDelivery' || !packet.info) return;
+      if (typeof packet.info.currentTime === 'number') setCurrent(packet.info.currentTime);
+      if (typeof packet.info.duration === 'number' && packet.info.duration > 0) {
+        setDuration(packet.info.duration);
+      }
+      if (packet.info.playerState === 1) setPlaying(true);
+      else if (packet.info.playerState === 2 || packet.info.playerState === 0) setPlaying(false);
+    };
+    window.addEventListener('message', onMessage);
+    const ask = () => {
+      try {
+        embedRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'listening', id: 'petros-subtitles', channel: 'widget' }),
+          '*'
+        );
+      } catch {
+        /* the frame keeps its own controls */
+      }
+    };
+    ask();
+    const timer = window.setInterval(ask, 4000);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      window.clearInterval(timer);
+    };
   }, [stream]);
 
   const togglePlay = async () => {
@@ -392,41 +489,58 @@ export function WorkDetailPage({
     }
   };
 
-  // Subtitles: the captions of the work are taken from the Archive item, then
-  // translated by the Petros AI into the language picked, and kept on the
-  // device so the same work opens with them again with no network.
+  // Subtitles: the work's own captions (Archive, YouTube or the song's synced
+  // lyrics) are translated by the Petros AI into the language picked, and kept
+  // on the device with the work's own sync offset.
   const ensureIdentifier = async (): Promise<string> => {
     if (stream?.identifier) return stream.identifier;
-    const item = await findArchiveItem(work);
+    const item = await findArchiveItem(work).catch(() => null);
     return item?.identifier || '';
   };
 
+  const captionSubject = (): {
+    artist: string;
+    durationSec: number;
+    youtubeId: string;
+    preferLyrics: boolean;
+  } => ({
+    artist: artistOf(work),
+    durationSec: secondsOf(work.durationLabel) || (duration > 0 ? Math.round(duration) : 0),
+    youtubeId: youtubeIdOf(stream),
+    preferLyrics: work.kind === 'audio' || isAudioRoom,
+  });
+
   const loadForLanguage = async (code: string, target: 'main' | 'second'): Promise<boolean> => {
     const identifier = await ensureIdentifier();
-    if (!identifier) {
-      setSubStatus('No subtitle source was found for this work.');
-      return false;
-    }
     const language = languageByCode(code) || SUBTITLE_LANGUAGES[0];
-    const { cues, fromMemory } = await subtitlesFor(
+    const { cues, fromMemory, origin } = await subtitlesFor(
       work.id,
       identifier,
       language,
       (done, total) => {
         if (done < total) setSubStatus(`Translating subtitles into ${language.name}… ${done}/${total}`);
       },
-      work.title
+      work.title,
+      captionSubject()
     );
     if (!cues.length) {
-      setSubStatus('This work has no caption file to translate.');
+      setSubStatus(
+        'No captions or lyrics were found for this work yet — you can import a .srt or .vtt file below.'
+      );
       return false;
     }
     if (target === 'main') setSubCues(cues);
     else setSubCues2(cues);
+    const where =
+      origin === 'lyrics'
+        ? "the song's own synced lyrics"
+        : origin === 'youtube'
+          ? "the player's own caption track"
+          : "the work's captions";
     setSubStatus(
-      fromMemory
+      fromMemory && origin === 'memory'
         ? `Subtitles ready from this device — ${language.name}.`
-        : `Subtitles ready in ${language.name}, kept on this device.`
+        : `Subtitles ready in ${language.name}, from ${where}, kept on this device.`
     );
     return true;
   };
@@ -435,8 +549,25 @@ export function WorkDetailPage({
     setSubStyle((value) => {
       const next = { ...value, ...patch };
       saveSubtitleStyle(next);
+      if (typeof patch.delaySec === 'number') saveSyncOffset(work.id, next.delaySec);
       return next;
     });
+  };
+
+  // Sync now: whichever line is on screen becomes the line that starts at this
+  // very second of the playback, so the whole file snaps onto the player.
+  const syncNow = () => {
+    const at = current - subStyle.delaySec;
+    const line = subOn ? subCues.find((cue) => at >= cue.start && at <= cue.end) || null : null;
+    if (!line) {
+      setSubNote('Play until a line you can recognise is on screen, then tap Sync here.');
+      return;
+    }
+    const next = Math.round((current - line.start) * 10) / 10;
+    updateStyle({ delaySec: next });
+    setSubNote(
+      `Synced on this line at ${clock(current)}${next ? ` (${next > 0 ? '+' : ''}${next}s)` : ''}.`
+    );
   };
 
   const prepareSubtitles = async (code: string) => {
@@ -451,8 +582,9 @@ export function WorkDetailPage({
         return;
       }
       setSubOn(true);
-      // Subtitles follow the direct player; an embed cannot be overlapped.
-      if (stream && stream.media === 'embed') {
+      // Subtitles follow the direct player; an embed cannot be overlapped, and a
+      // YouTube frame keeps its own caption-free picture with the overlay above it.
+      if (stream && stream.media === 'embed' && stream.kind !== 'youtube') {
         const direct = queue.findIndex((one, i) => i > index && one.media !== 'embed');
         if (direct > index) setIndex(direct);
       }
@@ -662,13 +794,7 @@ export function WorkDetailPage({
               <iframe
                 key={`${stream.url}|${embedNonce}`}
                 ref={embedRef}
-                src={
-                  embedNonce > 0
-                    ? `${stream.url}${stream.url.includes('?') ? '&' : '?'}autoplay=1${
-                        stream.kind === 'youtube' ? '&enablejsapi=1' : ''
-                      }`
-                    : stream.url
-                }
+                src={embedSrcFor(stream, embedNonce > 0)}
                 title={`Player: ${work.title}`}
                 allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 allowFullScreen
@@ -789,8 +915,9 @@ export function WorkDetailPage({
                   ))}
                 </select>
                 <p className="text-[10.5px] text-[#8e99a8]">
-                  Captions come from the work's Archive record and are translated by Petros AI into the
-                  language you pick; every language is kept on this device.
+                  Subtitles come from the work itself — its caption file, the player's caption track or
+                  the song's own synced lyrics — and Petros AI translates them into the language you
+                  pick. Sync is kept for each work and each language stays on this device.
                 </p>
 
                 {/* Petros Vision: two languages, size, colour, background, position, delay */}
@@ -874,6 +1001,13 @@ export function WorkDetailPage({
                     >
                       −0.5s
                     </button>
+                    <button
+                      type="button"
+                      className="gd-chip"
+                      onClick={() => updateStyle({ delaySec: Math.round((subStyle.delaySec - 0.1) * 10) / 10 })}
+                    >
+                      −0.1s
+                    </button>
                     <span className="gd-chip is-on" aria-live="polite">
                       {subStyle.delaySec > 0 ? '+' : ''}
                       {subStyle.delaySec}s
@@ -881,9 +1015,24 @@ export function WorkDetailPage({
                     <button
                       type="button"
                       className="gd-chip"
+                      onClick={() => updateStyle({ delaySec: Math.round((subStyle.delaySec + 0.1) * 10) / 10 })}
+                    >
+                      +0.1s
+                    </button>
+                    <button
+                      type="button"
+                      className="gd-chip"
                       onClick={() => updateStyle({ delaySec: Math.round((subStyle.delaySec + 0.5) * 10) / 10 })}
                     >
                       +0.5s
+                    </button>
+                    <button
+                      type="button"
+                      className="gd-chip gd-chip-sync"
+                      onClick={syncNow}
+                      aria-label="Sync the subtitles to this moment of the playback"
+                    >
+                      Sync here
                     </button>
                     <button
                       type="button"

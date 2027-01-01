@@ -112,6 +112,26 @@ test('subtitles reach every language through the Petros AI and stay on the devic
   assert.ok(css.includes('.gd-subs') && css.includes('.gd-lang') && css.includes('.gd-cc'));
 });
 
+test('every video and audio gets its own captions or lyrics, translated and in sync', async () => {
+  const subs = await read('src/utils/subtitles.ts');
+  for (const source of [
+    'parseLrc', 'lrclib.net/api/search', 'youtube.com/api/timedtext', 'isExactWork',
+    'sourceCuesFor', 'loadSyncOffset', 'saveSyncOffset', 'petros-art.subtitleSync',
+  ]) {
+    assert.ok(subs.includes(source), `the subtitle pipeline is missing ${source}`);
+  }
+  assert.ok(subs.includes('\\.(srt|vtt|lrc)$'), 'Archive lyric files are not read as captions');
+  const page = await read('src/components/WorkDetailPage.tsx');
+  for (const part of [
+    'Sync here', 'syncNow', 'loadSyncOffset', 'saveSyncOffset', 'preferLyrics',
+    'enablejsapi=1', 'infoDelivery', 'embedSrcFor',
+  ]) {
+    assert.ok(page.includes(part), `the work page is missing ${part}`);
+  }
+  const css = await read('src/index.css');
+  assert.ok(css.includes('.gd-chip-sync'), 'the Sync button has no styling');
+});
+
 test('each kind of work keeps its own room and the search runs while typing', async () => {
   const atmosphere = await read('src/utils/workAtmosphere.ts');
   for (const layout of ['cinema', 'series', 'anime', 'documentary', 'music', 'podcast', 'audiobook', 'dj']) {

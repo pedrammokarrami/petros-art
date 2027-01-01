@@ -127,7 +127,7 @@ function distinctive(text: string): string[] {
  * beside the title, so it is allowed that one name; anything else means the
  * player would be playing the wrong thing.
  */
-function isExactWork(want: string, got: string, allowExtra = 0): boolean {
+export function isExactWork(want: string, got: string, allowExtra = 0): boolean {
   const wanted = distinctive(want).length ? distinctive(want) : tokens(want);
   if (!wanted.length) return false;
   const have = tokens(got);

@@ -175,7 +175,7 @@ test('the home is alive and the player carries on like a native app', async () =
   assert.ok(home.includes('readProgress'), 'the Continue row does not read the saved positions');
   assert.ok(home.includes('readTaste'), 'the For You row does not read the taste');
   assert.ok(home.includes('homePicks') && home.includes('liveNow'));
-  assert.ok(appSource.includes('LivingHome'), 'the app does not render the living home');
+  assert.ok(!appSource.includes('<LivingHome'), 'the living home still renders under the AI portal');
   const player = await read('src/utils/nativePlayer.ts');
   assert.ok(player.includes('startInMini') && player.includes('stopMini'));
   assert.ok(player.includes('mediaSession'), 'no lock-screen metadata');
@@ -440,6 +440,27 @@ test('a holographic Film Dossiers door sits above the AI portal and opens CLASSI
   const downloadsAt = app.indexOf('<PodcastsDownloadsCard');
   assert.ok(filmAt > 0, 'the Film Dossiers door is not on the canvas');
   assert.ok(downloadsAt < filmAt && filmAt < portalAt, 'the door is not the second button from the bottom, right above the AI portal');
+});
+
+test('the canvas is the whole page like a native app and ends at the AI portal', async () => {
+  const app = await read('src/App.tsx');
+  assert.ok(!app.includes('<LivingHome'), 'sections still render under the AI portal');
+  const portalAt = app.indexOf('data-card="portal"');
+  const mainEnd = app.indexOf('</main>');
+  assert.ok(portalAt > 0 && portalAt < mainEnd, 'the AI portal is not the last thing in the canvas');
+  assert.ok(!/max-w-\[420px\]/.test(app), 'the canvas is still locked to a 420px phone frame');
+  const css = await read('src/index.css');
+  for (const rule of [
+    '.petros-shell',
+    'min-height: 100dvh',
+    'env(safe-area-inset-top)',
+    'env(safe-area-inset-bottom)',
+    'justify-content: space-between',
+    '@media (min-width: 768px)',
+    '@media (min-width: 1100px)',
+  ]) {
+    assert.ok(css.includes(rule), `the native shell is missing ${rule}`);
+  }
 });
 
 test('the canvas paints its own PETROS -ART backdrop and icon', async () => {

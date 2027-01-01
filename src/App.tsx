@@ -17,7 +17,6 @@ import {
 import { IridescentGlassOrb } from './components/PetrosVisuals';
 import { AiSearchPanel } from './components/AiSearchPanel';
 import { WorkDetailPage } from './components/WorkDetailPage';
-import { LivingHome } from './components/LivingHome';
 import { MiniPlayer } from './components/MiniPlayer';
 import { applyDeviceMode } from './utils/nativePlayer';
 import { WorkItem } from './utils/petrosAiSearch';
@@ -169,7 +168,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-full w-full bg-[#080b10] text-[#f4f3ef] relative overflow-x-hidden flex flex-col items-center justify-center">
+    <div className="petros-shell w-full bg-[#080b10] text-[#f4f3ef] relative overflow-x-hidden flex flex-col items-center">
       {/* Unified Ambient Graphite & Smoked Lighting Backdrop (No artificial frame/bezel) */}
       <div
         aria-hidden="true"
@@ -252,7 +251,7 @@ export default function App() {
       ) : (
         /* EXACT LOCKED PETROS -ART SINGLE-PAGE CANVAS */
         <main
-          className="petros-canvas relative z-10 w-full max-w-[420px] mx-auto px-3.5 py-2.5 flex flex-col"
+          className="petros-canvas relative z-10 w-full mx-auto flex flex-col"
           style={{ gap: '2.2cqw' }}
         >
           {/* 1. TOP HEADER: Left Glass Orb + PETROS -ART / MEDIA | Right Unequal Circular Bell & HU Badge */}
@@ -438,26 +437,6 @@ export default function App() {
           </a>
         </main>
       )}
-
-      {/* LIVING HOME: the rows under the canvas, one page that scrolls like an app */}
-      {!screeningItem ? (
-        <LivingHome
-          onSearch={(next) => {
-            setSheetMode(null);
-            setDetailWork(null);
-            setSearchQuery(next);
-            setSearchNonce((n) => n + 1);
-            setSearchOpen(true);
-          }}
-          onOpenWork={(work, startAt) => {
-            setSheetMode(null);
-            setSearchOpen(false);
-            setSearchResults([work]);
-            setDetailStartAt(startAt);
-            setDetailWork(work);
-          }}
-        />
-      ) : null}
 
       {/* IN-CONTEXT SMOKED GLASS OVERLAY SHEET */}
       <PetrosContextSheet

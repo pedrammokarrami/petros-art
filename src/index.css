@@ -73,8 +73,64 @@
   }
 }
 
+/* ---------------------------------------------------------------------------
+   The native shell: the canvas is the whole app. It fills the viewport height,
+   keeps clear of the notch and the home indicator, scales with the screen
+   (phone, tablet, desktop) because it is a size container, and the AI portal
+   sits last at the bottom with nothing rendered under it.
+--------------------------------------------------------------------------- */
+.petros-shell {
+  min-height: 100dvh;
+}
+
 .petros-canvas {
   container-type: inline-size;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100dvh;
+  justify-content: space-between;
+  padding:
+    max(10px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.petros-canvas input,
+.petros-canvas textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Phones hold the full width; tablets and desktops get a wider canvas and every
+   part grows with it, since all sizes are written in canvas-width units. */
+@media (min-width: 540px) {
+  .petros-canvas {
+    max-width: 460px;
+  }
+}
+
+@media (min-width: 768px) {
+  .petros-canvas {
+    max-width: 560px;
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 1100px) {
+  .petros-canvas {
+    max-width: 640px;
+  }
+}
+
+/* A phone held on its side has little height: keep the canvas readable and let it scroll. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .petros-canvas {
+    max-width: 560px;
+  }
 }
 
 .petros-right-col {

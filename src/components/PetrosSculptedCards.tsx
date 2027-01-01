@@ -333,22 +333,53 @@ export function AsymmetricMiddleGrid({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenCinema}
-          className="w-full rounded-full smoked-capsule flex items-center justify-center font-semibold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebae67]"
-          style={{
-            padding: '5.5cqw 4cqw',
-            gap: '2.5cqw',
-            fontSize: '7.2cqw',
-          }}
-        >
-          <span>Open Cinema</span>
-          <ArrowRight
-            className="text-white/90 shrink-0"
-            style={{ width: '7cqw', height: '7cqw' }}
-          />
-        </button>
+        <div className="flex flex-col" style={{ gap: '2.6cqw' }}>
+          <button
+            type="button"
+            onClick={onOpenCinema}
+            className="w-full rounded-full smoked-capsule flex items-center justify-center font-semibold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebae67]"
+            style={{
+              padding: '5.5cqw 4cqw',
+              gap: '2.5cqw',
+              fontSize: '7.2cqw',
+            }}
+          >
+            <span>Open Cinema</span>
+            <ArrowRight
+              className="text-white/90 shrink-0"
+              style={{ width: '7cqw', height: '7cqw' }}
+            />
+          </button>
+
+          {/* The cinema ticket: tears off into the film dossiers world. */}
+          <a
+            href="./film/?autostart=1"
+            aria-label="Open CLASSIFIED_NET — the film dossiers world (visuals and words)"
+            className="cinema-ticket flex items-center justify-between"
+            style={{ gap: '2.4cqw', padding: '3.4cqw 3.8cqw' }}
+          >
+            <span className="min-w-0 block text-left">
+              <span
+                className="cinema-ticket-title block leading-none whitespace-nowrap"
+                style={{ fontSize: '4.2cqw' }}
+              >
+                FILM DOSSIERS
+              </span>
+              <span
+                className="cinema-ticket-sub block mt-[1.2cqw] whitespace-nowrap"
+                style={{ fontSize: '2.6cqw' }}
+              >
+                ADMIT ONE · visuals &amp; words
+              </span>
+            </span>
+            <span className="cinema-ticket-perf shrink-0" aria-hidden="true" />
+            <span
+              className="cinema-ticket-mark shrink-0"
+              aria-hidden="true"
+              style={{ width: '3.2cqw', height: '3.2cqw' }}
+            />
+          </a>
+        </div>
       </div>
 
       {/* RIGHT COLUMN (58.5%): Exact Sculpted Interlocking SVG Silhouettes */}

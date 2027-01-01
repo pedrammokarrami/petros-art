@@ -424,6 +424,18 @@ test('the Arena strip is the holographic Sound Universe door to NAVA-NEGAR', asy
   assert.ok(!app.includes('onOpenArena'), 'the old Arena sheet is still wired to the strip');
 });
 
+test('a cinema ticket under the cinema opens the film dossiers world', async () => {
+  const cards = await read('src/components/PetrosSculptedCards.tsx');
+  assert.ok(cards.includes('href="./film/?autostart=1"'), 'the ticket does not open the film world');
+  assert.ok(cards.includes('cinema-ticket'), 'the button is not a cinema ticket');
+  assert.ok(cards.includes('CLASSIFIED_NET'), 'the ticket does not name the film world it opens');
+  assert.ok(cards.includes('ADMIT ONE'), 'the ticket stub has no admit line');
+  const css = await read('src/index.css');
+  for (const rule of ['.cinema-ticket', '.cinema-ticket-perf', '.cinema-ticket-admit']) {
+    assert.ok(css.includes(rule), `the ticket styling is missing ${rule}`);
+  }
+});
+
 test('the canvas paints its own PETROS -ART backdrop and icon', async () => {
   assert.ok(appSource.includes('./src/assets/images/petros-art-backdrop.svg'), 'the PETROS -ART backdrop is not used');
   assert.ok(!appSource.includes('corridor-bg.jpg'), 'the old Aigameria corridor backdrop is still referenced');

@@ -9,6 +9,7 @@
 // wrong answer from the model never becomes a dead player.
 
 import { WorkItem, toWorkItem } from './petrosAiSearch';
+import { apiFetch } from './loadingScreen';
 
 export type StreamKind = 'archive' | 'dailymotion' | 'deezer' | 'commons' | 'youtube';
 
@@ -207,7 +208,7 @@ async function aiHints(work: WorkItem): Promise<Hints> {
   if (typeof AbortController !== 'function') return fallback;
   const { signal, done } = withTimeout(HINT_TIMEOUT_MS);
   try {
-    const response = await fetch(`${PETROS_V1}/chat/completions`, {
+    const response = await apiFetch(`${PETROS_V1}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -312,7 +313,7 @@ async function archiveSearch(title: string, wantVideo: boolean): Promise<Archive
   params.set('output', 'json');
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
+    const response = await apiFetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
       signal,
     });
     if (!response.ok) return [];
@@ -332,7 +333,7 @@ async function archiveSearch(title: string, wantVideo: boolean): Promise<Archive
 async function archiveFiles(identifier: string): Promise<{ title: string; files: ArchiveFile[] }> {
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
+    const response = await apiFetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
       signal,
     });
     if (!response.ok) return { title: '', files: [] };
@@ -455,7 +456,7 @@ async function dailymotionSearch(query: string): Promise<DailymotionItem[]> {
   });
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch(`https://api.dailymotion.com/videos?${params.toString()}`, { signal });
+    const response = await apiFetch(`https://api.dailymotion.com/videos?${params.toString()}`, { signal });
     if (!response.ok) return [];
     const body = await response.json();
     return Array.isArray(body?.list) ? (body.list as DailymotionItem[]) : [];
@@ -581,7 +582,7 @@ async function commonsStreams(work: WorkItem): Promise<PlayableStream[]> {
   });
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, { signal });
+    const response = await apiFetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, { signal });
     if (!response.ok) return [];
     const body = await response.json();
     const pages = Object.values((body?.query?.pages || {}) as Record<string, CommonsPage>);
@@ -616,7 +617,7 @@ async function youtubeStream(id: string, work: WorkItem): Promise<PlayableStream
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return [];
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `https://www.youtube.com/oembed?url=${encodeURIComponent(
         `https://www.youtube.com/watch?v=${id}`
       )}&format=json`,
@@ -750,7 +751,7 @@ export async function liveNow(limit = 4): Promise<WorkItem[]> {
   params.append('fl[]', 'date');
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
+    const response = await apiFetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
       signal,
     });
     if (!response.ok) return [];
@@ -801,7 +802,7 @@ export async function freshNow(limit = 6): Promise<WorkItem[]> {
   params.append('fl[]', 'year');
   const { signal, done } = withTimeout(LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
+    const response = await apiFetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
       signal,
     });
     if (!response.ok) return [];

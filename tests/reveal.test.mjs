@@ -149,6 +149,10 @@ test('every video opens the cinema player and every sound opens the sound player
   assert.ok(page.includes('openInOwnPlayer'), 'the work page does not open the dedicated player');
   assert.ok(page.includes('openPlayer('), 'the play button does not hand the work over');
   assert.ok(page.includes('playerHandoffFor(work'), 'the handoff carries no work');
+  const app = await read('src/App.tsx');
+  assert.ok(app.includes('heroFromLastPlay'), 'the hero card does not follow the last played work');
+  assert.ok(app.includes('readPlayerHandoff'), 'the canvas does not read what was played last');
+  assert.ok(app.includes('openPlayer(lastPlay)'), 'the hero card does not resume the last play in its own player');
 });
 
 test('each kind of work keeps its own room and the search runs while typing', async () => {

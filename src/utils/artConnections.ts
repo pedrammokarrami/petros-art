@@ -7,6 +7,7 @@
 
 import { WorkKind } from '../data/fmhySources';
 import { WorkItem, toWorkItem } from './petrosAiSearch';
+import { apiFetch } from './loadingScreen';
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
@@ -43,7 +44,7 @@ async function askPetros(system: string, user: string, maxTokens = 700): Promise
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(`${PETROS_V1}/chat/completions`, {
+    const response = await apiFetch(`${PETROS_V1}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({

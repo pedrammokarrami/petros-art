@@ -75,6 +75,32 @@ export function savePlayerHandoff(handoff: PlayerHandoff): void {
   }
 }
 
+/** The last thing that was played in a player, if anything ever was. */
+export function readPlayerHandoff(): PlayerHandoff | null {
+  try {
+    const raw = localStorage.getItem(HANDOFF_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PlayerHandoff;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const src = String(parsed.src || '');
+    if (!/^https?:\/\//.test(src)) return null;
+    const kind: PlayerKind = parsed.kind === 'video' ? 'video' : 'audio';
+    return {
+      ...parsed,
+      kind,
+      src,
+      embed: Boolean(parsed.embed),
+      workId: String(parsed.workId || ''),
+      title: String(parsed.title || ''),
+      subtitle: String(parsed.subtitle || ''),
+      cues: Array.isArray(parsed.cues) ? parsed.cues : [],
+      at: Number(parsed.at) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** The address of a player with the handoff repeated in its query, as a fallback. */
 export function playerUrlFor(handoff: PlayerHandoff): string {
   const params = new URLSearchParams();

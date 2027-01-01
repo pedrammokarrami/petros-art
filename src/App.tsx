@@ -20,7 +20,36 @@ import { WorkDetailPage } from './components/WorkDetailPage';
 import { MiniPlayer } from './components/MiniPlayer';
 import { applyDeviceMode } from './utils/nativePlayer';
 import { WorkItem } from './utils/petrosAiSearch';
+import { PlayerHandoff, openPlayer, readPlayerHandoff, savePlayerHandoff } from './utils/playerHandoff';
 import { runReveal } from './motion/reveal';
+
+const DEMO_HERO: HeroMediaState = {
+  title: 'Meridian of Dust',
+  subtitle: 'S1 • E3: The Lost Threshold',
+  progressPct: 42,
+  isPlaying: true,
+  artwork: './src/assets/images/cinema_hero_still_1798629063140.jpg',
+};
+
+/** The hero card shows the last thing that was played, from the second it stopped. */
+function heroFromLastPlay(one: PlayerHandoff | null): HeroMediaState | null {
+  if (!one || !one.title) return null;
+  const duration = one.durationSec || 0;
+  const at = one.startAt || 0;
+  const pct = duration > 0 ? Math.min(100, Math.max(0, Math.round((at / duration) * 100))) : 0;
+  const artwork =
+    one.poster ||
+    (one.kind === 'audio'
+      ? './src/assets/images/album_analog_vinyl_1798629063796.jpg'
+      : './src/assets/images/cinema_hero_still_1798629063140.jpg');
+  return {
+    title: one.title,
+    subtitle: one.subtitle || (one.kind === 'audio' ? 'Last played track' : 'Last played video'),
+    progressPct: pct,
+    isPlaying: false,
+    artwork,
+  };
+}
 
 interface AudioDeckPreset {
   id: string;
@@ -65,13 +94,31 @@ export default function App() {
   const [screeningPlaying, setScreeningPlaying] = useState(true);
   const [screeningPosSec, setScreeningPosSec] = useState(4180);
 
-  const [hero, setHero] = useState<HeroMediaState>({
-    title: 'Meridian of Dust',
-    subtitle: 'S1 • E3: The Lost Threshold',
-    progressPct: 42,
-    isPlaying: true,
-    artwork: './src/assets/images/cinema_hero_still_1798629063140.jpg',
-  });
+  const [hero, setHero] = useState<HeroMediaState>(DEMO_HERO);
+  const [lastPlay, setLastPlay] = useState<PlayerHandoff | null>(() => readPlayerHandoff());
+
+  // Coming back from a player (or the tab regaining focus): the hero card shows
+  // whatever was played last, at the second the player reached.
+  useEffect(() => {
+    const sync = () => setLastPlay(readPlayerHandoff());
+    sync();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    window.addEventListener('focus', sync);
+    window.addEventListener('pageshow', sync);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', sync);
+      window.removeEventListener('pageshow', sync);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  useEffect(() => {
+    const fromLast = heroFromLastPlay(lastPlay);
+    if (fromLast) setHero(fromLast);
+  }, [lastPlay]);
 
   const [audioIdx, setAudioIdx] = useState(0);
   const [audioPlaying, setAudioPlaying] = useState(true);
@@ -366,16 +413,25 @@ export default function App() {
             </button>
           </form>
 
-          {/* 3. HERO CARD: Meridian of Dust */}
+          {/* 3. HERO CARD: the last thing that was played, resumed in its own player */}
           <HeroMediaCard
             hero={hero}
             onTogglePlay={() =>
               setHero((prev) => ({ ...prev, isPlaying: !prev.isPlaying }))
             }
-            onOpenCinemaPlayer={() => handleOpenScreening(MEDIA_ITEMS[0])}
-            onSeekPct={(pct) =>
-              setHero((prev) => ({ ...prev, progressPct: pct }))
-            }
+            onOpenCinemaPlayer={() => {
+              if (lastPlay) openPlayer(lastPlay);
+              else handleOpenScreening(MEDIA_ITEMS[0]);
+            }}
+            onSeekPct={(pct) => {
+              setHero((prev) => ({ ...prev, progressPct: pct }));
+              if (!lastPlay) return;
+              const duration = lastPlay.durationSec || 0;
+              const startAt = duration > 0 ? Math.round((pct / 100) * duration) : lastPlay.startAt || 0;
+              const next = { ...lastPlay, startAt, at: Date.now() };
+              savePlayerHandoff(next);
+              setLastPlay(next);
+            }}
           />
 
           {/* 4. MIDDLE STRIP: Sound Universe — the holographic door to NAVA-NEGAR */}

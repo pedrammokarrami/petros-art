@@ -4,6 +4,8 @@
 // one, and the phone only lets sound start after a tap: the audio is unlocked
 // on the first touch and played on the same context, so the answer is really
 // heard. Without that service the device's own voice reads the answer.
+import { withLoading } from '../ui/loading-screen.js';
+
 let current = null;
 let currentAudio = null;
 let audioContext = null;
@@ -43,17 +45,19 @@ async function playFromApi(plan) {
   const url = plan.sayUrl;
   if (!url || typeof fetch !== 'function') return false;
   try {
-    const answer = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        text: plan.text,
-        language: plan.language || 'fa',
-        genre: plan.genre || '',
-        game: plan.game || '',
-        voice: plan.voice?.voice || '',
+    const answer = await withLoading(() =>
+      fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          text: plan.text,
+          language: plan.language || 'fa',
+          genre: plan.genre || '',
+          game: plan.game || '',
+          voice: plan.voice?.voice || '',
+        }),
       }),
-    });
+    );
     if (!answer.ok) return false;
     const buffer = await answer.arrayBuffer();
     if (!buffer || buffer.byteLength < 800) return false;

@@ -10,6 +10,7 @@
 
 import { FREE_SOURCES, findSource, WorkKind } from '../data/fmhySources';
 import { MEDIA_ITEMS } from '../data/sampleMedia';
+import { apiFetch } from './loadingScreen';
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
@@ -478,7 +479,7 @@ export async function searchWorks(query: string, signal?: AbortSignal): Promise<
     const relay = () => controller?.abort();
     if (signal) signal.addEventListener('abort', relay, { once: true });
     try {
-      const response = await fetch(`${PETROS_V1}/chat/completions`, {
+      const response = await apiFetch(`${PETROS_V1}/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

@@ -11,6 +11,7 @@
 // opens with subtitles at once and works without a network.
 
 import { isExactWork } from './archivePlay';
+import { apiFetch } from './loadingScreen';
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
@@ -184,7 +185,7 @@ async function captionsByTitle(title: string): Promise<Cue[]> {
   params.set('rows', '5');
   params.set('output', 'json');
   try {
-    const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`);
+    const response = await apiFetch(`https://archive.org/advancedsearch.php?${params.toString()}`);
     if (!response.ok) return [];
     const body = await response.json();
     const docs = body?.response?.docs;
@@ -269,7 +270,7 @@ export async function explainLine(line: string, languageName: string): Promise<s
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 20000);
   try {
-    const response = await fetch(`${PETROS_V1}/chat/completions`, {
+    const response = await apiFetch(`${PETROS_V1}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -304,7 +305,7 @@ export async function fetchArchiveCaptions(identifier: string): Promise<Cue[]> {
   if (!id) return [];
   let files: { name?: string }[] = [];
   try {
-    const response = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`);
+    const response = await apiFetch(`https://archive.org/metadata/${encodeURIComponent(id)}`);
     if (!response.ok) return [];
     const body = await response.json();
     files = Array.isArray(body?.files) ? body.files : [];
@@ -320,7 +321,7 @@ export async function fetchArchiveCaptions(identifier: string): Promise<Cue[]> {
     captions.find((name) => /(^|[._-])(en|eng|english)([._-]|$)/i.test(name)) || captions[0];
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `https://archive.org/download/${encodeURIComponent(id)}/${encodeURIComponent(preferred)}`
     );
     if (!response.ok) return [];
@@ -355,7 +356,7 @@ async function lyricsByTitle(
   }
 
   try {
-    const response = await fetch(`https://lrclib.net/api/search?${params.toString()}`);
+    const response = await apiFetch(`https://lrclib.net/api/search?${params.toString()}`);
     if (!response.ok) return [];
     const found = await response.json();
     if (!Array.isArray(found)) return [];
@@ -409,7 +410,7 @@ async function fetchYoutubeCaptions(videoId: string): Promise<Cue[]> {
   const id = String(videoId || '').trim();
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return [];
   try {
-    const listResponse = await fetch(`https://www.youtube.com/api/timedtext?type=list&v=${id}`);
+    const listResponse = await apiFetch(`https://www.youtube.com/api/timedtext?type=list&v=${id}`);
     if (!listResponse.ok) return [];
     const listXml = await listResponse.text();
     const rows = listXml.match(/<track\b[^>]*>/g) || [];
@@ -425,7 +426,7 @@ async function fetchYoutubeCaptions(videoId: string): Promise<Cue[]> {
 
     const params = new URLSearchParams({ v: id, lang: preferred.lang, fmt: 'json3' });
     if (preferred.kind) params.set('kind', preferred.kind);
-    const response = await fetch(`https://www.youtube.com/api/timedtext?${params.toString()}`);
+    const response = await apiFetch(`https://www.youtube.com/api/timedtext?${params.toString()}`);
     if (!response.ok) return [];
     const body = await response.json();
     const events = Array.isArray(body?.events) ? body.events : [];
@@ -577,7 +578,7 @@ async function translateBatch(
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(`${PETROS_V1}/chat/completions`, {
+    const response = await apiFetch(`${PETROS_V1}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({

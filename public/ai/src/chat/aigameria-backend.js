@@ -11,6 +11,8 @@
 // travels as an OpenAI image_url content part so the model can read the frame,
 // poster or cover. Nothing else in the core changes.
 
+import { withLoading } from '../ui/loading-screen.js';
+
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 const MODEL = 'petros-auto';
 const PHOTO_EDGE = 1024;
@@ -228,18 +230,20 @@ async function callPetros(messages, { temperature = 0.6 } = {}) {
   try {
     let response;
     try {
-      response = await fetch(`${apiBase()}/chat/completions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: MODEL,
-          messages,
-          temperature,
-          max_tokens: 900,
-          stream: false,
+      response = await withLoading(() =>
+        fetch(`${apiBase()}/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            model: MODEL,
+            messages,
+            temperature,
+            max_tokens: 900,
+            stream: false,
+          }),
+          signal: controller ? controller.signal : undefined,
         }),
-        signal: controller ? controller.signal : undefined,
-      });
+      );
     } catch (error) {
       if (error && error.name === 'AbortError') throw new Error('The Petros AI API took too long to answer.');
       throw new Error('The Petros AI API is not reachable from this page.');

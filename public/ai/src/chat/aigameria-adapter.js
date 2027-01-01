@@ -21,6 +21,10 @@ const URL_PATTERN = /https?:\/\/[^\s"'<>]+/gi;
 const IMAGE_EXTENSIONS = /\.(png|jpe?g|webp|gif|avif|bmp)(\?|#|$)/i;
 const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i;
 
+// The loading screen stays up from the start of a request until its answer is
+// in, wherever the Petros AI is asked from.
+import { withLoading } from '../ui/loading-screen.js';
+
 export class ChatClient {
   constructor() {
     this.listeners = new Map();
@@ -62,7 +66,7 @@ export class ChatClient {
     this.emit('thinking');
     let response;
     try {
-      response = await this.api.send({ text: message, attachments, context });
+      response = await withLoading(() => this.api.send({ text: message, attachments, context }));
     } catch (error) {
       if (id === this.requestId) {
         this.emit('error', error instanceof Error ? error.message : 'The request failed.');

@@ -8,6 +8,8 @@
 
 const PETROS_V1 = 'https://aipetros.xyz/v1';
 
+import { withLoading } from '../ui/loading-screen.js';
+
 function apiBase() {
   if (typeof window !== 'undefined' && window.PETROS_API_BASE) {
     return String(window.PETROS_API_BASE).replace(/\/$/, '');
@@ -72,25 +74,27 @@ export async function transcribeVoice(
   try {
     let response;
     try {
-      response = await fetch(`${apiBase()}/chat/completions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: 'petros-auto',
-          temperature: 0.1,
-          max_tokens: 400,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: prompt },
-                { type: 'input_audio', input_audio: { data, format: formatOf(type) } },
-              ],
-            },
-          ],
+      response = await withLoading(() =>
+        fetch(`${apiBase()}/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            model: 'petros-auto',
+            temperature: 0.1,
+            max_tokens: 400,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt },
+                  { type: 'input_audio', input_audio: { data, format: formatOf(type) } },
+                ],
+              },
+            ],
+          }),
+          signal: stop.signal,
         }),
-        signal: stop.signal,
-      });
+      );
     } catch (error) {
       if (timedOut) throw new Error('The voice service did not answer in time.');
       if (error && error.name === 'AbortError') throw error;

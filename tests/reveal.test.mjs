@@ -132,6 +132,25 @@ test('every video and audio gets its own captions or lyrics, translated and in s
   assert.ok(css.includes('.gd-chip-sync'), 'the Sync button has no styling');
 });
 
+test('every video opens the cinema player and every sound opens the sound player', async () => {
+  const handoff = await read('src/utils/playerHandoff.ts');
+  for (const part of [
+    'petros-art.playback.v1',
+    "'./audio/'",
+    "'./video/'",
+    'playerKindFor',
+    'playerHandoffFor',
+    'openPlayer',
+  ]) {
+    assert.ok(handoff.includes(part), `the player handoff is missing ${part}`);
+  }
+  assert.ok(handoff.includes("stream.media === 'audio' || work.kind === 'audio'"), 'audio is not routed to the sound player');
+  const page = await read('src/components/WorkDetailPage.tsx');
+  assert.ok(page.includes('openInOwnPlayer'), 'the work page does not open the dedicated player');
+  assert.ok(page.includes('openPlayer('), 'the play button does not hand the work over');
+  assert.ok(page.includes('playerHandoffFor(work'), 'the handoff carries no work');
+});
+
 test('each kind of work keeps its own room and the search runs while typing', async () => {
   const atmosphere = await read('src/utils/workAtmosphere.ts');
   for (const layout of ['cinema', 'series', 'anime', 'documentary', 'music', 'podcast', 'audiobook', 'dj']) {

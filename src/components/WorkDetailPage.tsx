@@ -35,6 +35,7 @@ import { ArtConnections } from './ArtConnections';
 import { PetrosCompanion } from './PetrosCompanion';
 import { synopsisFor } from '../utils/artConnections';
 import { haptic, publishMetadata, startInMini } from '../utils/nativePlayer';
+import { openPlayer, playerHandoffFor } from '../utils/playerHandoff';
 import { WorkItem, rememberPick } from '../utils/petrosAiSearch';
 
 const WAVE_COUNT = 44;
@@ -249,7 +250,15 @@ export function WorkDetailPage({
         setQueue(found);
         setIndex(0);
         if (!found.length) setNotice(`No free stream answered for this work — open it on ${work.sourceName}.`);
-        else if (wantPlayRef.current) setPlaying(true);
+        else if (wantPlayRef.current && found[0]) {
+          // The play was pressed while the stream was still being found: it opens
+          // in the work's own player the moment the stream lands.
+          openPlayer(
+            playerHandoffFor(work, found[0], {
+              cues: loadCues(work.id, subLang) || loadCues(work.id, 'source') || [],
+            })
+          );
+        }
       })
       .catch(() => {
         if (alive) setNotice(`No free stream answered for this work — open it on ${work.sourceName}.`);
@@ -384,54 +393,27 @@ export function WorkDetailPage({
     };
   }, [stream]);
 
+  // Every work plays in its own player: a film or a video in the cinema player
+  // (./video/), a song, podcast or DJ set in the sound player (./audio/).
+  const openInOwnPlayer = (one: PlayableStream) => {
+    const cues =
+      (subOn && subCues.length ? subCues : null) ||
+      loadCues(work.id, subLang) ||
+      loadCues(work.id, 'source') ||
+      [];
+    openPlayer(
+      playerHandoffFor(work, one, {
+        cues,
+        startAt: current,
+        durationSec: duration,
+      })
+    );
+  };
+
   const togglePlay = async () => {
-    if (stream && stream.media !== 'embed' && mediaRef.current) {
-      const element = mediaRef.current;
-      if (element.paused) {
-        try {
-          await element.play();
-          setPlaying(true);
-        } catch {
-          advance();
-        }
-      } else {
-        element.pause();
-        setPlaying(false);
-      }
-      return;
-    }
-    if (stream && stream.media === 'embed') {
-      if (!embedStarted) {
-        setEmbedStarted(true);
-        setPlaying(true);
-        setEmbedNonce((value) => value + 1);
-        // A phone browser may keep a cross-origin player waiting for a tap of
-        // its own, so the line says where that play button is.
-        setNotice(`Playing from ${stream.label} — if the picture stays still, tap ▶ inside the player`);
-        return;
-      }
-      // Pause and resume the frame itself; the embed's own controls stay there too.
-      const frame = embedRef.current;
-      const send = (payload: Record<string, unknown>) => {
-        try {
-          frame?.contentWindow?.postMessage(JSON.stringify(payload), '*');
-        } catch {
-          /* the frame takes its own controls */
-        }
-      };
-      if (playing) {
-        send({ event: 'command', func: 'pauseVideo', args: [] });
-        send({ event: 'command', command: 'pause', argument: [] });
-        setPlaying(false);
-      } else {
-        send({ event: 'command', func: 'playVideo', args: [] });
-        send({ event: 'command', command: 'play', argument: [] });
-        setPlaying(true);
-      }
-      return;
-    }
     if (stream) {
-      setPlaying((value) => !value);
+      haptic(8);
+      openInOwnPlayer(stream);
       return;
     }
     if (resolving) {

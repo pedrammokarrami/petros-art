@@ -153,6 +153,12 @@ test('every video opens the cinema player and every sound opens the sound player
   assert.ok(app.includes('heroFromLastPlay'), 'the hero card does not follow the last played work');
   assert.ok(app.includes('readPlayerHandoff'), 'the canvas does not read what was played last');
   assert.ok(app.includes('openPlayer(lastPlay)'), 'the hero card does not resume the last play in its own player');
+  assert.ok(handoff.includes('petros-art.lastVideo.v1'), 'the last played video is not kept apart');
+  assert.ok(handoff.includes('readLastVideo'), 'the canvas cannot read the last played video');
+  assert.ok(app.includes('readLastVideo') && app.includes('openPlayer(lastVideo)'), 'Open Cinema does not resume the last played video');
+  const cards = await read('src/components/PetrosSculptedCards.tsx');
+  assert.ok(cards.includes('lastVideo') && cards.includes('onOpenLastVideo'), 'the Movies & Anime card does not show the last played video');
+  assert.ok(cards.includes("lastVideo ? lastVideo.title : 'Cinema & Shows'"), 'the card keeps the demo title over the last video');
 });
 
 test('each kind of work keeps its own room and the search runs while typing', async () => {

@@ -312,6 +312,8 @@ export function FilmDossiersBar() {
 export function AsymmetricMiddleGrid({
   audio,
   tick,
+  lastVideo,
+  onOpenLastVideo,
   onOpenCinema,
   onOpenAiExplore,
   onToggleAudioPlay,
@@ -323,6 +325,9 @@ export function AsymmetricMiddleGrid({
 }: {
   audio: AudioTrackState;
   tick: number;
+  /** The last film or video that was played, shown in place of the demo cinema. */
+  lastVideo?: { title: string; subtitle: string; artwork: string } | null;
+  onOpenLastVideo?: () => void;
   onOpenCinema: () => void;
   onOpenAiExplore: () => void;
   onToggleAudioPlay: () => void;
@@ -359,11 +364,11 @@ export function AsymmetricMiddleGrid({
             Movies &amp; Anime
           </h2>
 
-          {/* Landscape Anime Artwork */}
+          {/* Landscape Artwork — the last played video's own picture when there is one */}
           <div className="mt-[5cqw] rounded-[7cqw] overflow-hidden border border-white/[0.14] aspect-[16/10] bg-[#121620] relative">
             <img
-              src="./src/assets/images/anime_rain_station_1798629065368.jpg"
-              alt="Anime cinema artwork"
+              src={lastVideo?.artwork || './src/assets/images/anime_rain_station_1798629065368.jpg'}
+              alt={lastVideo ? lastVideo.title : 'Anime cinema artwork'}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center"
             />
@@ -374,22 +379,22 @@ export function AsymmetricMiddleGrid({
           </div>
 
           <h3
-            className="mt-[6.5cqw] font-semibold text-white leading-tight whitespace-nowrap"
-            style={{ fontSize: '8cqw' }}
+            className="mt-[6.5cqw] font-semibold text-white leading-tight whitespace-nowrap truncate"
+            style={{ fontSize: lastVideo ? '6.2cqw' : '8cqw' }}
           >
-            Cinema &amp; Shows
+            {lastVideo ? lastVideo.title : 'Cinema & Shows'}
           </h3>
           <p
             className="text-[#98a1ae] mt-[1.5cqw] whitespace-nowrap truncate"
-            style={{ fontSize: '6cqw' }}
+            style={{ fontSize: lastVideo ? '4.4cqw' : '6cqw' }}
           >
-            Trending: Dune / Dark
+            {lastVideo ? lastVideo.subtitle : 'Trending: Dune / Dark'}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={onOpenCinema}
+          onClick={lastVideo && onOpenLastVideo ? onOpenLastVideo : onOpenCinema}
           className="w-full rounded-full smoked-capsule flex items-center justify-center font-semibold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebae67]"
           style={{
             padding: '5.5cqw 4cqw',

@@ -20,7 +20,13 @@ import { WorkDetailPage } from './components/WorkDetailPage';
 import { MiniPlayer } from './components/MiniPlayer';
 import { applyDeviceMode } from './utils/nativePlayer';
 import { WorkItem } from './utils/petrosAiSearch';
-import { PlayerHandoff, openPlayer, readPlayerHandoff, savePlayerHandoff } from './utils/playerHandoff';
+import {
+  PlayerHandoff,
+  openPlayer,
+  readLastVideo,
+  readPlayerHandoff,
+  savePlayerHandoff,
+} from './utils/playerHandoff';
 import { runReveal } from './motion/reveal';
 
 const DEMO_HERO: HeroMediaState = {
@@ -31,23 +37,26 @@ const DEMO_HERO: HeroMediaState = {
   artwork: './src/assets/images/cinema_hero_still_1798629063140.jpg',
 };
 
+/** The picture a last-played work is shown with: its own poster, else a fitting still. */
+function artworkForLastPlay(one: PlayerHandoff): string {
+  if (one.poster) return one.poster;
+  return one.kind === 'audio'
+    ? './src/assets/images/album_analog_vinyl_1798629063796.jpg'
+    : './src/assets/images/cinema_hero_still_1798629063140.jpg';
+}
+
 /** The hero card shows the last thing that was played, from the second it stopped. */
 function heroFromLastPlay(one: PlayerHandoff | null): HeroMediaState | null {
   if (!one || !one.title) return null;
   const duration = one.durationSec || 0;
   const at = one.startAt || 0;
   const pct = duration > 0 ? Math.min(100, Math.max(0, Math.round((at / duration) * 100))) : 0;
-  const artwork =
-    one.poster ||
-    (one.kind === 'audio'
-      ? './src/assets/images/album_analog_vinyl_1798629063796.jpg'
-      : './src/assets/images/cinema_hero_still_1798629063140.jpg');
   return {
     title: one.title,
     subtitle: one.subtitle || (one.kind === 'audio' ? 'Last played track' : 'Last played video'),
     progressPct: pct,
     isPlaying: false,
-    artwork,
+    artwork: artworkForLastPlay(one),
   };
 }
 
@@ -96,11 +105,16 @@ export default function App() {
 
   const [hero, setHero] = useState<HeroMediaState>(DEMO_HERO);
   const [lastPlay, setLastPlay] = useState<PlayerHandoff | null>(() => readPlayerHandoff());
+  const [lastVideo, setLastVideo] = useState<PlayerHandoff | null>(() => readLastVideo());
 
   // Coming back from a player (or the tab regaining focus): the hero card shows
-  // whatever was played last, at the second the player reached.
+  // whatever was played last, and Open Cinema the last film, at the second the
+  // player reached.
   useEffect(() => {
-    const sync = () => setLastPlay(readPlayerHandoff());
+    const sync = () => {
+      setLastPlay(readPlayerHandoff());
+      setLastVideo(readLastVideo());
+    };
     sync();
     const onVisible = () => {
       if (document.visibilityState === 'visible') sync();
@@ -431,6 +445,7 @@ export default function App() {
               const next = { ...lastPlay, startAt, at: Date.now() };
               savePlayerHandoff(next);
               setLastPlay(next);
+              if (next.kind === 'video') setLastVideo(next);
             }}
           />
 
@@ -441,6 +456,20 @@ export default function App() {
           <AsymmetricMiddleGrid
             audio={audioState}
             tick={tick}
+            lastVideo={
+              lastVideo
+                ? {
+                    title: lastVideo.title,
+                    subtitle:
+                      lastVideo.subtitle ||
+                      (lastVideo.durationSec
+                        ? `Last played video · ${Math.floor((lastVideo.startAt || 0) / 60)} min in`
+                        : 'Last played video'),
+                    artwork: artworkForLastPlay(lastVideo),
+                  }
+                : null
+            }
+            onOpenLastVideo={lastVideo ? () => openPlayer(lastVideo) : undefined}
             onOpenCinema={() => setSheetMode('cinema')}
             onOpenAiExplore={() => setSheetMode('ai')}
             onToggleAudioPlay={() => setAudioPlaying((p) => !p)}

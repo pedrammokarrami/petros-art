@@ -12,6 +12,7 @@ import { WorkItem } from './petrosAiSearch';
 import { Cue } from './subtitles';
 
 export const HANDOFF_KEY = 'petros-art.playback.v1';
+export const LAST_VIDEO_KEY = 'petros-art.lastVideo.v1';
 
 export type PlayerKind = 'video' | 'audio';
 
@@ -70,16 +71,17 @@ export function playerHandoffFor(
 export function savePlayerHandoff(handoff: PlayerHandoff): void {
   try {
     localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
+    // The last video is kept apart, so the Open Cinema card still shows the last
+    // film that was played after a song has been played since.
+    if (handoff.kind === 'video') localStorage.setItem(LAST_VIDEO_KEY, JSON.stringify(handoff));
   } catch {
     /* a private page reaches the player through its URL alone */
   }
 }
 
-/** The last thing that was played in a player, if anything ever was. */
-export function readPlayerHandoff(): PlayerHandoff | null {
+function parseHandoff(raw: string | null): PlayerHandoff | null {
+  if (!raw) return null;
   try {
-    const raw = localStorage.getItem(HANDOFF_KEY);
-    if (!raw) return null;
     const parsed = JSON.parse(raw) as PlayerHandoff;
     if (!parsed || typeof parsed !== 'object') return null;
     const src = String(parsed.src || '');
@@ -96,6 +98,27 @@ export function readPlayerHandoff(): PlayerHandoff | null {
       cues: Array.isArray(parsed.cues) ? parsed.cues : [],
       at: Number(parsed.at) || 0,
     };
+  } catch {
+    return null;
+  }
+}
+
+/** The last thing that was played in a player, if anything ever was. */
+export function readPlayerHandoff(): PlayerHandoff | null {
+  try {
+    return parseHandoff(localStorage.getItem(HANDOFF_KEY));
+  } catch {
+    return null;
+  }
+}
+
+/** The last video that was played: this very record when it is a video, else the video kept apart. */
+export function readLastVideo(): PlayerHandoff | null {
+  try {
+    const latest = parseHandoff(localStorage.getItem(HANDOFF_KEY));
+    if (latest && latest.kind === 'video') return latest;
+    const kept = parseHandoff(localStorage.getItem(LAST_VIDEO_KEY));
+    return kept && kept.kind === 'video' ? kept : null;
   } catch {
     return null;
   }

@@ -360,9 +360,18 @@ async function lyricsByTitle(
     const found = await response.json();
     if (!Array.isArray(found)) return [];
 
+    const artistWords = artistName
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word.length > 2);
+
     const matches = (found as Array<Record<string, unknown>>).filter((hit) => {
-      const name = `${String(hit?.trackName || '')} ${String(hit?.artistName || '')}`.trim();
-      return Boolean(name) && isExactWork(track, name, 2);
+      // The track's own title has to be this very song, and its artist has to be this one when known.
+      const name = String(hit?.trackName || '').trim();
+      if (!name || !isExactWork(track, name, 0)) return false;
+      if (!artistWords.length) return true;
+      const hitArtist = String(hit?.artistName || '').toLowerCase();
+      return artistWords.some((word) => hitArtist.includes(word));
     });
     // A hit of about the same length is the recording this player is playing.
     if (durationSec > 0) {

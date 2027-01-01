@@ -255,6 +255,60 @@ export function ArenaStreamBar({
   );
 }
 
+export function FilmDossiersBar() {
+  return (
+    <a
+      href="./film/?autostart=1"
+      aria-label="Enter the Film Dossiers — CLASSIFIED_NET, the film world of visuals and words"
+      data-card="film"
+      className="film-universe rounded-[5cqw] px-[3.2cqw] py-[2.6cqw] flex items-center justify-between gap-[2cqw] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b06a]"
+    >
+      <span className="film-universe-sheen" aria-hidden="true" />
+      <span className="film-universe-ring" aria-hidden="true" />
+
+      <span className="flex items-center gap-[2.6cqw] min-w-0 relative">
+        <span
+          className="film-universe-core shrink-0"
+          aria-hidden="true"
+          style={{ width: '8.4cqw', height: '8.4cqw' }}
+        >
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className="min-w-0 block">
+          <span
+            className="film-universe-title block font-semibold leading-tight whitespace-nowrap"
+            style={{ fontSize: '3.5cqw' }}
+          >
+            Film Dossiers
+          </span>
+          <span
+            className="block text-[#f3c08c] whitespace-nowrap mt-[0.5cqw] tracking-[0.05em]"
+            style={{ fontSize: '2.4cqw' }}
+          >
+            CLASSIFIED_NET · visuals &amp; words
+          </span>
+        </span>
+      </span>
+
+      <span
+        className="film-universe-strip shrink-0"
+        aria-hidden="true"
+        style={{ width: '15cqw', height: '5cqw' }}
+      />
+
+      <span
+        className="film-universe-go shrink-0"
+        aria-hidden="true"
+        style={{ width: '8.8cqw', height: '8.8cqw' }}
+      >
+        <ArrowRight style={{ width: '3.8cqw', height: '3.8cqw' }} />
+      </span>
+    </a>
+  );
+}
+
 export function AsymmetricMiddleGrid({
   audio,
   tick,
@@ -333,53 +387,22 @@ export function AsymmetricMiddleGrid({
           </p>
         </div>
 
-        <div className="flex flex-col" style={{ gap: '2.6cqw' }}>
-          <button
-            type="button"
-            onClick={onOpenCinema}
-            className="w-full rounded-full smoked-capsule flex items-center justify-center font-semibold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebae67]"
-            style={{
-              padding: '5.5cqw 4cqw',
-              gap: '2.5cqw',
-              fontSize: '7.2cqw',
-            }}
-          >
-            <span>Open Cinema</span>
-            <ArrowRight
-              className="text-white/90 shrink-0"
-              style={{ width: '7cqw', height: '7cqw' }}
-            />
-          </button>
-
-          {/* The cinema ticket: tears off into the film dossiers world. */}
-          <a
-            href="./film/?autostart=1"
-            aria-label="Open CLASSIFIED_NET — the film dossiers world (visuals and words)"
-            className="cinema-ticket flex items-center justify-between"
-            style={{ gap: '2.4cqw', padding: '3.4cqw 3.8cqw' }}
-          >
-            <span className="min-w-0 block text-left">
-              <span
-                className="cinema-ticket-title block leading-none whitespace-nowrap"
-                style={{ fontSize: '4.2cqw' }}
-              >
-                FILM DOSSIERS
-              </span>
-              <span
-                className="cinema-ticket-sub block mt-[1.2cqw] whitespace-nowrap"
-                style={{ fontSize: '2.6cqw' }}
-              >
-                ADMIT ONE · visuals &amp; words
-              </span>
-            </span>
-            <span className="cinema-ticket-perf shrink-0" aria-hidden="true" />
-            <span
-              className="cinema-ticket-mark shrink-0"
-              aria-hidden="true"
-              style={{ width: '3.2cqw', height: '3.2cqw' }}
-            />
-          </a>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenCinema}
+          className="w-full rounded-full smoked-capsule flex items-center justify-center font-semibold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebae67]"
+          style={{
+            padding: '5.5cqw 4cqw',
+            gap: '2.5cqw',
+            fontSize: '7.2cqw',
+          }}
+        >
+          <span>Open Cinema</span>
+          <ArrowRight
+            className="text-white/90 shrink-0"
+            style={{ width: '7cqw', height: '7cqw' }}
+          />
+        </button>
       </div>
 
       {/* RIGHT COLUMN (58.5%): Exact Sculpted Interlocking SVG Silhouettes */}

@@ -11,6 +11,7 @@
     "clusters": { "delay": 560, "duration": 400, "easing": "cubic-bezier(0.22, 1.04, 0.3, 1)", "role": "search and AI clusters card, second stagger step" },
     "music": { "delay": 600, "duration": 380, "easing": "cubic-bezier(0.22, 1.04, 0.3, 1)", "role": "music deck, third stagger step" },
     "downloads": { "delay": 680, "duration": 420, "easing": "cubic-bezier(0.2, 0.84, 0.3, 1)", "role": "podcasts and downloads card completes the page" },
+    "film": { "delay": 700, "duration": 400, "easing": "cubic-bezier(0.22, 1.04, 0.3, 1)", "role": "the Film Dossiers door rises just above the AI portal" },
     "portal": { "delay": 720, "duration": 400, "easing": "cubic-bezier(0.22, 1.04, 0.3, 1)", "role": "the AI portal docks at the bottom of the canvas" }
   },
   "settle": {

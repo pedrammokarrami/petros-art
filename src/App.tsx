@@ -9,6 +9,7 @@ import {
   ArenaStreamBar,
   AsymmetricMiddleGrid,
   AudioTrackState,
+  FilmDossiersBar,
   HeroMediaCard,
   HeroMediaState,
   PodcastsDownloadsCard,
@@ -409,7 +410,10 @@ export default function App() {
             onTogglePauseDownload={handleToggleBannerDownload}
           />
 
-          {/* 7. PETROS -ART AI PORTAL — the reactor dock photo, clipped to its silhouette */}
+          {/* 7. FILM DOSSIERS STRIP — the cinema door to CLASSIFIED_NET, right above the AI portal */}
+          <FilmDossiersBar />
+
+          {/* 8. PETROS -ART AI PORTAL — the reactor dock photo, clipped to its silhouette */}
           <a
             data-card="portal"
             href="./ai/"

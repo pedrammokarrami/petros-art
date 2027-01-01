@@ -424,16 +424,22 @@ test('the Arena strip is the holographic Sound Universe door to NAVA-NEGAR', asy
   assert.ok(!app.includes('onOpenArena'), 'the old Arena sheet is still wired to the strip');
 });
 
-test('a cinema ticket under the cinema opens the film dossiers world', async () => {
+test('a holographic Film Dossiers door sits above the AI portal and opens CLASSIFIED_NET', async () => {
   const cards = await read('src/components/PetrosSculptedCards.tsx');
-  assert.ok(cards.includes('href="./film/?autostart=1"'), 'the ticket does not open the film world');
-  assert.ok(cards.includes('cinema-ticket'), 'the button is not a cinema ticket');
-  assert.ok(cards.includes('CLASSIFIED_NET'), 'the ticket does not name the film world it opens');
-  assert.ok(cards.includes('ADMIT ONE'), 'the ticket stub has no admit line');
+  assert.ok(cards.includes('href="./film/?autostart=1"'), 'the door does not open the film world');
+  assert.ok(cards.includes('film-universe'), 'the door is not styled like the Sound Universe strip');
+  assert.ok(cards.includes('CLASSIFIED_NET'), 'the door does not name the film world it opens');
+  assert.ok(!cards.includes('cinema-ticket'), 'the old cinema ticket is still on the canvas');
   const css = await read('src/index.css');
-  for (const rule of ['.cinema-ticket', '.cinema-ticket-perf', '.cinema-ticket-admit']) {
-    assert.ok(css.includes(rule), `the ticket styling is missing ${rule}`);
+  for (const rule of ['.film-universe', '.film-universe-sheen', '.film-universe-core', '.film-universe-strip', '@keyframes filmUniverseSpin']) {
+    assert.ok(css.includes(rule), `the cinema styling is missing ${rule}`);
   }
+  const app = await read('src/App.tsx');
+  const filmAt = app.indexOf('<FilmDossiersBar />');
+  const portalAt = app.indexOf('data-card="portal"');
+  const downloadsAt = app.indexOf('<PodcastsDownloadsCard');
+  assert.ok(filmAt > 0, 'the Film Dossiers door is not on the canvas');
+  assert.ok(downloadsAt < filmAt && filmAt < portalAt, 'the door is not the second button from the bottom, right above the AI portal');
 });
 
 test('the canvas paints its own PETROS -ART backdrop and icon', async () => {

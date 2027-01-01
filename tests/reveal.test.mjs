@@ -443,6 +443,7 @@ test('the canvas is the whole page like a native app and ends at the AI portal',
     'env(safe-area-inset-top)',
     'env(safe-area-inset-bottom)',
     'justify-content: space-between',
+    'calc((100dvh - 26px) / 2.3)',
     '@media (min-width: 768px)',
     '@media (min-width: 1100px)',
   ]) {

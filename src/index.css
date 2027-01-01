@@ -86,7 +86,9 @@
 .petros-canvas {
   container-type: inline-size;
   width: 100%;
-  max-width: 100%;
+  /* Screen height sets the scale too: the whole canvas, down to the AI portal,
+     fits one screen like a native app instead of scrolling its last button away. */
+  max-width: max(300px, calc((100dvh - 26px) / 2.3));
   min-height: 100dvh;
   justify-content: space-between;
   padding:
@@ -105,17 +107,11 @@
   user-select: text;
 }
 
-/* Phones hold the full width; tablets and desktops get a wider canvas and every
-   part grows with it, since all sizes are written in canvas-width units. */
-@media (min-width: 540px) {
-  .petros-canvas {
-    max-width: 460px;
-  }
-}
-
+/* Tablets and desktops get a wider canvas and every part grows with it, since
+   all sizes are written in canvas-width units. */
 @media (min-width: 768px) {
   .petros-canvas {
-    max-width: 560px;
+    max-width: max(420px, min(560px, calc((100dvh - 44px) / 2.3)));
     padding-top: max(20px, env(safe-area-inset-top));
     padding-bottom: max(20px, env(safe-area-inset-bottom));
   }
@@ -123,14 +119,14 @@
 
 @media (min-width: 1100px) {
   .petros-canvas {
-    max-width: 640px;
+    max-width: max(480px, min(640px, calc((100dvh - 44px) / 2.3)));
   }
 }
 
 /* A phone held on its side has little height: keep the canvas readable and let it scroll. */
 @media (orientation: landscape) and (max-height: 520px) {
   .petros-canvas {
-    max-width: 560px;
+    max-width: min(560px, 100%);
   }
 }
 

@@ -313,7 +313,6 @@ export default function App() {
         /* EXACT LOCKED PETROS -ART SINGLE-PAGE CANVAS */
         <main
           className="petros-canvas relative z-10 w-full mx-auto flex flex-col"
-          style={{ gap: '2.2cqw' }}
         >
           {/* 1. TOP HEADER: Left Glass Orb + PETROS -ART / MEDIA | Right Unequal Circular Bell & HU Badge */}
           <header data-card="header" className="flex items-center justify-between gap-[2.5cqw] px-[0.5cqw]">
